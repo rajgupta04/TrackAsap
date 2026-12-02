@@ -124,11 +124,11 @@ You should see **`trackasap-frontend (healthy)`**, **`trackasap-backend (healthy
 
 ### Option B: Run Ansible + Nginx + Nagios Live on AWS EC2 (`Amazon Linux 2023` Free Tier)
 
-> **Why this split works great on a 1 GB EC2:** You don't need `.env` database secrets or heavy builds on EC2. Ansible sets up **Nginx (CloudOps Showcase)** + **Nagios Core (`:8085`)** cleanly on AWS, while your laptop runs the full 8-container app stack!
+> **Why this split works great:** You don't need `.env` database secrets or heavy image builds on EC2. Ansible sets up **Nginx (CloudOps Showcase)** + **Nagios Core (`:8085`)** cleanly on AWS, while your laptop runs the full 8-container app stack!
 
 #### Step 1: Launch Free Tier EC2 in AWS Console
 1. Go to **AWS Console → EC2 → Launch instance** (region: **Mumbai `ap-south-1`**).
-2. Name: `trackasap-ec2`, OS: **Amazon Linux 2023 AMI**, Type: **`t3.micro`** (Free Tier, 1 GB RAM).
+2. Name: `trackasap-ec2`, OS: **Amazon Linux 2023 AMI**, Type: **`t3.micro`** (Free Tier).
 3. Key pair: Create/select one (or connect straight from browser via **EC2 Instance Connect**).
 4. Click **Launch instance**.
 
@@ -256,3 +256,146 @@ docker restart trackasap-prometheus trackasap-grafana
 | **Nagios asks for login repeatedly or gives 401** | Use `nagiosadmin` / `trackasap_nagios` (or check `docker-compose.monitoring.yml` / `aws_ec2_nagios_only.yml`). |
 | **EC2 Nagios shows `PENDING` at first** | Wait 30–60 seconds or click the service name → **Re-schedule the next check of this service** → **Commit**. |
 | **Forgot EC2 Public IP** | Inside EC2 terminal run: `curl -s http://checkip.amazonaws.com` |
+
+---
+
+## Part 5: Complete Tool-by-Tool Cheatsheet (Fast Revision)
+
+> **Don't try to memorize everything word-for-word.** For each tool, remember just **3 things**: *(1) What problem it solves, (2) How it works, (3) Where it lives in TrackAsap.*
+
+---
+
+### 1. Terraform — *Infrastructure as Code (IaC)*
+- **What it is:** A declarative provisioning tool that creates, updates, and destroys cloud resources (VMs, firewalls, SSH keys) from `.tf` files instead of clicking in the AWS Console.
+- **Why TrackAsap needed it:** Manually clicking through AWS to create EC2 instances, Security Groups, and key pairs is slow and non-reproducible.
+- **How it works:**
+  1. Write desired state in HCL (`devops/terraform/*.tf`).
+  2. `terraform plan` previews changes before touching AWS.
+  3. `terraform apply` creates the AWS `t3.micro` Ubuntu 22.04 EC2 instance (`trackasap-aws-key`, Security Groups on ports `22`, `80`, `443`, `8085`, `5666`, optional monitor VM via `var.enable_monitor_vm`), and **auto-generates** Ansible's inventory file (`hosts.generated.ini`).
+- **Exact files:** `devops/terraform/providers.tf` (`hashicorp/aws ~> 5.0`), `main.tf`, `variables.tf`, `outputs.tf`
+- **Say this in viva:** *"Terraform is our Infrastructure-as-Code layer. It creates the AWS EC2 instance, Security Groups, and SSH key deterministically from HCL code, then exports the generated IP straight into Ansible's inventory so the next stage needs zero manual copy-paste."*
+
+---
+
+### 2. Ansible — *Push-Based Configuration Management (CMS)*
+- **What it is:** An **agentless** automation tool that connects over SSH (or locally with `-c local`) and runs YAML playbooks to install packages, copy files, render templates, and start services.
+- **Why TrackAsap needed it:** Even after Terraform creates a server, it is blank OS. SSHing in to type `dnf install`, configure Nginx, and write Nagios configs by hand causes human error and drift.
+- **Key concept — Idempotency:** Running the same playbook 1 time or 10 times produces the exact same end state. The second run shows `changed=0`.
+- **How it works in TrackAsap:**
+  - **On AWS EC2 (`devops/ansible/playbooks/aws_ec2_nagios_only.yml`):** Installs `nginx` + `docker`, copies the CloudOps showcase website, queries **AWS EC2 IMDSv2** (`169.254.169.254`) to inject real live `hostname`, `privateIp`, and `publicIp` into `server-info.js`, renders `ec2-host.cfg.j2`, and starts **Nagios Core 4** on port `8085`.
+  - **Multi-node playbook (`devops/ansible/playbooks/site.yml`):** Provisions `app_servers` (`docker_host`, `trackasap_app`, `monitoring_agent`), `ai_workers`, and `monitoring_servers`.
+- **Say this in viva:** *"Ansible is our push-based CMS. It connects over SSH without needing an agent on the target, uses Jinja2 templates and EC2 metadata to configure Nginx and Nagios, and is completely idempotent (`changed=0` on re-runs)."*
+
+---
+
+### 3. Puppet + Hiera — *Pull-Based Drift Control & Compliance CMS*
+- **What it is:** A declarative configuration management tool focused on **continuous enforcement**—an agent pulls catalog rules from manifests (`.pp`) + Hiera YAML data and reverts unauthorized manual changes.
+- **Why TrackAsap needed it:** If an admin logs into a server and deletes a firewall restriction or removes Docker log limits, Ansible won't know until you run it again—Puppet locks those rules continuously.
+- **How it works in TrackAsap (`devops/puppet/`):**
+  - `manifests/site.pp`: Classifies nodes by hostname regex (`trackasap-app-*` gets `docker`, `nginx`, `nagios_nrpe`; `trackasap-ai-*` gets `docker`, `nagios_nrpe`).
+  - `data/common.yaml` (**Hiera** separates configuration values from code): sets ports (`5000`, `3000`, `6379`), `nagios_allowed_hosts` (`127.0.0.1`, `::1`, `10.0.2.10`), and Docker log rotation (`50m` × `3` files).
+  - Enforces Nginx `/metrics` IP locking and NRPE checks (`trackasap::nginx`, `trackasap::nagios_nrpe`).
+- **Say this in viva:** *"Puppet complements Ansible as our pull-based drift-prevention layer. With Hiera separating data (`common.yaml`) from Puppet manifests (`site.pp`), it continuously enforces Docker log rotation, NRPE allowed hosts, and Nginx `/metrics` access rules."*
+
+---
+
+### 4. Docker & Docker Compose — *Containerization & Orchestration*
+- **What it is:** Packages an app and all its exact runtime dependencies (Node 20, Nginx Alpine, Redis 7) into isolated lightweight containers, while **Docker Compose** runs multi-container stacks together on a shared virtual network.
+- **Why TrackAsap needed it:** Fixes *"it works on my machine"* and startup race conditions where Express tries to query Redis before Redis finishes booting.
+- **How it works in TrackAsap (`docker-compose.yml` + `docker-compose.monitoring.yml`):**
+  - Creates bridge network `trackasap-net` (containers talk by service name like `http://trackasap-backend:8080`).
+  - Uses **`depends_on: condition: service_healthy`**: `redis` (Redis ping) → `backend` (`/api/health` on `:8080`, mapped to `:5000`) → `frontend` (`/nginx-health` on `:8080`, mapped to `:3000`).
+  - Persists state across restarts using named volumes (`redis_data` with `--appendonly yes`, `prometheus_data`, `grafana_data`).
+- **Say this in viva:** *"Docker Compose orchestrates 8 containers over `trackasap-net` in strict healthcheck dependency order—Redis healthy first, then Express backend, then Nginx frontend—with named volumes preserving Redis AOF, Prometheus metrics, and Grafana state."*
+
+---
+
+### 5. Nginx — *Web Server & Reverse Proxy*
+- **What it is:** A high-performance web server and reverse proxy that sits at the public entry point (`:80` on EC2, `:3000` locally).
+- **Why TrackAsap needed it:** Serves static React/HTML assets fast with caching and gzip, while hiding the Node.js backend (`:5000` / internal `:8080`) behind clean `/api/*` routing without CORS headaches.
+- **How it works:**
+  - Serves static build files (or the CloudOps dashboard on EC2 `/usr/share/nginx/html`).
+  - Routes `/api/*` via `proxy_pass` to the Express backend (`frontend/nginx.conf`), exposes `/nginx-health` for Docker/Nagios liveness checks, and restricts internal endpoints.
+- **Say this in viva:** *"Nginx is the front-door reverse proxy. It serves our static frontend, handles compression, exposes `/nginx-health` for health checks, and forwards `/api/*` requests safely to the internal Express container."*
+
+---
+
+### 6. Nagios Core + NRPE — *Active Availability & Threshold Alerting*
+- **What it is:** An active monitoring engine that probes hosts/services on a schedule and triggers **`OK`** (green), **`WARNING`** (yellow), or **`CRITICAL`** (red) alarms. **NRPE** (Nagios Remote Plugin Executor) lets Nagios run checks inside remote Linux servers over TCP port `5666`.
+- **Why TrackAsap needed it:** Metrics graphs alone don't tell you cleanly at a glance whether every dependency is healthy right now or fail with a clear alarm code (`0=OK, 1=WARNING, 2=CRITICAL`).
+- **How it works in TrackAsap:**
+  - **Local (`:8085/nagios/`, config in `devops/nagios/objects/trackasap-services.cfg`):** Runs 5 checks: `Backend Liveness Check` (`/api/health`), `Backend Deep Dependency Health` (`check_trackasap_health!8080` → turns **`WARNING`** if Redis disconnects while Mongo stays up!), `Prometheus Metrics Endpoint` (`/metrics`), `Frontend Nginx Health` (`/nginx-health`), and `Redis TCP Port 6379`.
+  - **AWS EC2 (`:8085/nagios/`, template `devops/nagios/ec2-only/ec2-host.cfg.j2`):** Actively checks `PING`, `HTTP Nginx Showcase` (`check_http -p 80`), and `SSH Service` (`check_ssh -p 22`).
+- **Say this in viva:** *"Nagios Core is our active smoke alarm. Locally it monitors 5 service endpoints including our custom script `check_trackasap_health`, and on EC2 it probes PING, HTTP on port 80, and SSH on port 22—catching outages immediately."*
+
+---
+
+### 7. Prometheus (+ Exporters) — *Time-Series Metrics & Alert Rules*
+- **What it is:** A pull-based monitoring database that scrapes HTTP `/metrics` endpoints every 15 seconds, stores numbers over time, and evaluates alert expressions (PromQL).
+- **Why TrackAsap needed it:** Nagios says *“Up or Down right now”*; Prometheus answers *“How fast is request rate growing, what is P95 latency, and is Node.js event-loop lag rising over the last 10 minutes?”*
+- **How it works (`devops/prometheus/prometheus.yml` + `alerts.yml`):**
+  - Scrapes 4 targets every `15s`: `prometheus` (`:9090`), `trackasap-backend:8080/metrics`, `redis-exporter:9121`, and `node-exporter:9100`.
+  - Evaluates **6 alert rules**: `TrackAsapBackendDown`, `TrackAsapMongoDBDisconnected`, `TrackAsapRedisDisconnected`, `TrackAsapHigh5xxRate` (>5%), `TrackAsapHighP95Latency` (>1.5s), and `TrackAsapHighEventLoopLag` (>0.25s).
+- **Say this in viva:** *"Prometheus scrapes our Express `/metrics`, Redis Exporter, and Node Exporter every 15 seconds, stores time-series counters and latency histograms, and evaluates 6 alert rules like high 5xx rate, P95 latency, and Redis fail-open disconnects."*
+
+---
+
+### 8. Grafana — *Real-Time Visual Dashboards*
+- **What it is:** A visualization platform that queries Prometheus using PromQL and renders live graphs, gauges, and stat panels.
+- **Why TrackAsap needed it:** Raw Prometheus text lines aren't readable during an incident or live demo—Grafana turns them into an executive cockpit, and **auto-provisions** dashboards from JSON (`devops/grafana/provisioning/`) so dashboards survive container rebuilds.
+- **Exact files:** `devops/grafana/provisioning/datasources/datasource.yml`, `dashboards/trackasap-overview.json` (8-panel dashboard at `http://localhost:3001/d/trackasap-overview`).
+- **Say this in viva:** *"Grafana auto-provisions its Prometheus datasource and 8-panel TrackAsap dashboard directly from Git JSON, showing live RPS, P95 latency, memory, event-loop lag, and DB/Redis states with zero manual click-setup."*
+
+---
+
+### 9. GitHub Actions + `verify_devops.py` — *CI Quality Gate*
+- **What it is:** An automated CI pipeline triggered on every `git push` or Pull Request (`.github/workflows/test.yml`).
+- **Why TrackAsap needed it:** Prevents broken code or syntax-invalid Terraform/Ansible/Puppet/Nagios/Compose files from ever reaching the branch.
+- **How it works:** Runs 3 parallel jobs on `ubuntu-latest`: Backend Jest integration tests, Frontend Vitest tests + `vite build`, and `python devops/scripts/verify_devops.py` (validating YAML, JSON, Nagios `.cfg`, Puppet `.pp`, Terraform `.tf`, Docker Compose files, and `.dockerignore`).
+- **Say this in viva:** *"GitHub Actions runs backend tests, frontend tests + build, and `verify_devops.py` on every push—catching YAML, HCL, Puppet, Nagios, or Compose syntax bugs before deployment."*
+
+---
+
+## Part 6: Top 10 Viva Questions & 15-Second Answers
+
+1. **Q: Why use BOTH Ansible and Puppet? Isn't one enough?**
+   > *"Ansible is **push-based & agentless**—ideal for step-by-step app deployment and one-shot EC2 provisioning (`site.yml`, `aws_ec2_nagios_only.yml`). Puppet is **pull-based**—ideal for continuous drift enforcement (`site.pp` + Hiera) so Docker log limits, NRPE rules, and Nginx permissions stay locked even if someone edits a file manually."*
+2. **Q: Why use BOTH Nagios and Prometheus + Grafana?**
+   > *"They solve different observability problems. **Nagios** is active binary health alerting (`OK` / `WARNING` / `CRITICAL` on HTTP, SSH, PING, and custom health scripts). **Prometheus + Grafana** track time-series performance trends (RPS, P95 latency, memory, event-loop lag) over time."*
+3. **Q: What does "Idempotent" mean, and how do you prove it?**
+   > *"Running an operation multiple times leaves the system in the exact same state without repeating changes. We prove it live by running the Ansible EC2 playbook twice—the second run reports **`changed=0`**."*
+4. **Q: What is Hiera in Puppet?**
+   > *"Hiera separates configuration data (`devops/puppet/data/common.yaml`, like ports and allowed Nagios IPs) from Puppet logic (`.pp` manifests), so you change environment values without rewriting code."*
+5. **Q: What happens in TrackAsap if Redis goes down?**
+   > *"TrackAsap is engineered to **fail open**. Requests fall back directly to MongoDB/Cosmos DB so users aren't blocked, while `/api/health/deep` reports `degraded`, Grafana shows `FAIL-OPEN`, and Nagios switches to `WARNING`."*
+6. **Q: How does Ansible know the live AWS Public IP without hardcoding it?**
+   > *"In `aws_ec2_nagios_only.yml`, Ansible fetches an **IMDSv2** session token from `169.254.169.254` and reads `public-ipv4` plus `ansible_facts` to generate `server-info.js` dynamically at deploy time."*
+7. **Q: How do Docker containers talk to each other without hardcoded IPs?**
+   > *"They share the `trackasap-net` Docker bridge network, which provides built-in DNS—so Nginx proxies `/api/*` directly to `backend`, and Prometheus scrapes `trackasap-backend:8080/metrics`."*
+8. **Q: What prevents race conditions when `docker compose up` starts everything at once?**
+   > *"`depends_on` with `condition: service_healthy`. Docker waits for `redis-cli ping` to pass before starting `backend`, and waits for `/api/health` to return HTTP 200 before starting `frontend`."*
+9. **Q: What happens to Grafana dashboards and Prometheus graphs if a container crashes or restarts?**
+   > *"Nothing is lost. Grafana dashboards are provisioned as code from Git (`devops/grafana/provisioning/`), while metric history and Redis keys live in Docker named volumes (`prometheus_data`, `grafana_data`, `redis_data`)."*
+10. **Q: What is the difference between Terraform (IaC) and Ansible/Puppet (CMS)?**
+    > *"Terraform **provisions the infrastructure** (EC2 VM, VPC security groups, SSH keys), while Ansible and Puppet **configure what runs inside** those servers (packages, Nginx, Nagios, permissions)."*
+
+---
+
+## Part 7: Your Calm 2-Hour Prep Schedule (Do Only This!)
+
+Take a deep breath—you already have a **working live AWS EC2 site + Nagios** AND a **working local 8-container stack**. Follow this 2-hour checklist and you will be completely ready:
+
+- [ ] **0:00 – 0:25 | Read Part 1 + Part 5 once (No coding yet):**
+  Read the 60-second Master Story (Section 1.4) and each tool's **"Say this in viva"** line in Part 5.
+- [ ] **0:25 – 0:50 | Boot & verify everything cleanly:**
+  1. Start local stack: `docker compose -f docker-compose.yml -f docker-compose.monitoring.yml up -d`
+  2. Run: `python devops/scripts/verify_devops.py`
+  3. Open your 5 local browser tabs + 2 AWS tabs (`http://3.111.50.107/` and `http://3.111.50.107:8085/nagios/`).
+- [ ] **0:50 – 1:35 | Dry-run Demos 1–5 once out loud:**
+  - Demo 1 (50 requests → Grafana spike)
+  - Demo 2 (`verify_devops.py` + Ansible re-run showing `changed=0`)
+  - Demo 3 (`docker pause trackasap-redis` → `WARNING` / `FAIL-OPEN` → `unpause`)
+  - Demo 4 (Stop Nginx on EC2 via Ansible → Nagios `CRITICAL` → re-run playbook → `OK`)
+  - Demo 5 (`docker restart trackasap-prometheus trackasap-grafana` → data still there)
+- [ ] **1:35 – 2:00 | Skim Part 6 (Top 10 Viva Questions) + Rest 10 mins:**
+  Close extra tabs, keep terminals clean with commands ready in history (`↑` arrow), drink water, and relax—you built a real end-to-end pipeline.
