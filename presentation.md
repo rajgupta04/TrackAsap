@@ -1,157 +1,222 @@
-# TrackAsap DevOps — Live Presentation Pitch & Fault-Injection Demo Script
+# TrackAsap DevOps — Beginner-Friendly Pitch, Setup & Live Demo Guide
 
-> **Speaker Flow:** Intro to TrackAsap → The Pain of Manual Operations → Automated DevOps Stack (Terraform, Docker, Ansible, Puppet, Prometheus, Grafana, Nagios, CI) → Live Code/Traffic Injection, Fault Failure, Checkpoint Retention & Auto-Recovery Demo.
-
----
-
-## Act 1: Pitch — What Is TrackAsap? (1–2 min)
-
-**Speaker Script:**
-> "Hi everyone. Before diving into DevOps, here is what we are actually running in production: **TrackAsap** — an AI-powered technical interview & coding preparation platform.
->
-> Instead of a static CRUD site, TrackAsap runs multiple moving parts together:
-> - A **React + Vite SPA** behind **Nginx**,
-> - A **Node.js 20 / Express API** handling an 11-kingdom gamified DSA roadmap, sandboxed online judge, 75-day habit/physique analytics, and micro-batched telemetry,
-> - **Redis** for low-latency cache-aside queries,
-> - **MongoDB / Azure Cosmos DB** for primary persistence,
-> - Plus an interactive **Architecture Lab (`learn`)** and **LiveKit + Python AI Voice Interviewer**.
->
-> Managing all of this across local and cloud servers is what turned this from a software project into a real DevOps engineering challenge."
+> **Who this guide is for:** Written so **even a complete beginner** can understand what TrackAsap is, why manual hosting breaks, how each DevOps tool fixes a real problem, and exactly how to launch, demo, break, and recover everything step by step—both **locally (Docker)** and on **AWS EC2**.
 
 ---
 
-## Act 2: The Problem — Doing Everything Manually Was a "Heck of a Job" (1–2 min)
+## Part 1: The Presentation Pitch (Read Out Loud)
 
-**Speaker Script:**
-> "Initially, deploying and maintaining TrackAsap manually was painful and fragile:
-> 1. **Manual Server Setup:** SSH-ing into VMs, installing Node, Nginx, and firewall rules by hand—every server became a 'snowflake' that took hours to rebuild if something broke.
-> 2. **Proxy & Container Traps:** A single trailing `/` in Nginx `proxy_pass` broke every `/api/*` route. Missing health ordering caused Express to start before Redis was ready.
-> 3. **Silent Failures:** If Redis disconnected, event-loop lag spiked, or an API crashed at 2 AM, nobody knew until a user complained.
-> 4. **Configuration Drift:** One quick manual edit on Nginx or Docker logs wasn't saved in Git and got wiped on the next server rebuild.
-> 5. **Risky Updates:** Restarting the server directly dropped active requests with zero health verification.
+### 1.1 Intro — What Is TrackAsap? (1–2 min)
+> "Hi everyone. **TrackAsap** is an AI-powered coding preparation and technical interview platform.
+> Instead of one simple webpage, it runs multiple connected services:
+> - A **React Frontend** served by **Nginx**,
+> - A **Node.js 20 + Express API** powering an 11-world DSA roadmap, sandboxed online code judge, 75-day habit/physique analytics, and telemetry,
+> - **Redis** (fast in-memory cache),
+> - **MongoDB / Azure Cosmos DB** (primary database),
+> - Plus an interactive **Architecture Lab** and **AI Voice Mock Interviewer**.
 >
-> So I asked: *How do we eliminate every manual step so TrackAsap builds, configures, guards, and monitors itself from code?*"
+> Running one HTML file is easy—running all of these services reliably together is where DevOps comes in."
 
 ---
 
-## Act 3: How I Automated TrackAsap with DevOps Tools (2–3 min)
+### 1.2 The Problem — Why Doing Everything Manually Was a "Heck of a Job" (1–2 min)
+> "Before automating this, setting up servers by hand caused five constant headaches:
+> 1. **Snowflake Servers:** Clicking through cloud consoles and typing commands over SSH meant no two environments ever matched. If a server died, rebuilding it took hours from memory.
+> 2. **Hidden Routing Bugs:** One wrong trailing slash `/` in Nginx `proxy_pass` broke every `/api/*` call.
+> 3. **Startup Race Conditions:** If the backend started before Redis was ready, requests failed during cold boots.
+> 4. **Silent Outages & Config Drift:** If Redis froze or disk space filled up, nobody knew until users complained. One quick manual hotfix on a server wasn't saved in Git and vanished on rebuild.
+> 5. **Risky Updates:** Restarting production manually dropped live traffic with zero health verification.
+>
+> So I automated the entire lifecycle with code—**now TrackAsap is powered end-to-end by DevOps tools.**"
 
-**Transition Line:**
-> "Now TrackAsap isn't just an application—**it is powered end-to-end by an automated DevOps & Configuration Management pipeline:**"
+---
 
-| Layer | Tool | What It Automates in TrackAsap |
+### 1.3 How TrackAsap Is Powered by DevOps Tools (Plain-English Map)
+
+| Tool | Plain-English Analogy | What It Does in TrackAsap |
 | :--- | :--- | :--- |
-| **1. IaC Provisioning** | **Terraform** (`devops/terraform/`) | Declaratively provisions cloud EC2/VMs (`t3.micro` 1 GB), Security Groups (`22, 80, 443, 5666`), SSH key pairs, and auto-generates Ansible inventory (`hosts.generated.ini`). |
-| **2. Containerization** | **Docker + Compose** (`docker-compose.yml`, `docker-compose.monitoring.yml`) | Multi-stage `node:20-alpine` → `nginx:1.25-alpine` builds, `redis:7-alpine`, health-ordered startup (`condition: service_healthy`), and isolated `trackasap-net` DNS. |
-| **3. Push CMS & Rolling Deploys** | **Ansible** (`devops/ansible/`) | Agentless SSH playbooks: `site.yml` / `aws_1gb_site.yml` configure 2 GB swap, PM2 (`512MB` cap), Nginx, NRPE, and Nagios; `deploy.yml` / `aws_deploy.yml` run `serial: 1` rolling deploys gated on `GET /api/health/deep`. |
-| **4. Pull CMS / Drift Guard** | **Puppet + Hiera** (`devops/puppet/`) | Separates config data (`common.yaml`) from code (`site.pp`), locks Docker log limits (`50m × 3`), restricts `/metrics` IP access in Nginx, and self-heals manual config drift (`notify => Service`). |
-| **5. Metrics & Dashboards** | **Prometheus + Grafana** (`:9090`, `:3001`) | Express exposes `/metrics` (normalized routes, latency histogram, `.unref()` event-loop lag, DB/Redis status). Prometheus scrapes every 15s & evaluates 6 alert rules; Grafana auto-provisions an 8-panel dashboard. |
-| **6. Active Health Probing** | **Nagios Core + NRPE** (`:8085`) | Actively probes ports/HTTP and runs custom plugin `check_trackasap_health.sh` (`OK=0`, `WARNING=1`, `CRITICAL=2`) with perfdata. |
-| **7. CI Verification Gate** | **GitHub Actions + `verify_devops.py`** | Every push runs 35 backend Jest specs, 14 frontend Vitest specs + Vite build, and 49 automated YAML/JSON/HCL/Puppet/Nagios/Compose checks. |
-
-**Speaker Transition to Live Demo:**
-> "That's the architecture on slides—now let's prove **TrackAsap is powered by these tools live**, including live traffic/config injection, real fault failures, checkpoint retention, and auto-recovery."
-
----
-
-## Act 4: Live Interactive Demo Script (6–8 min)
-
-### Pre-Demo Check (Run Before Stepping Up)
-Make sure these **5 Browser Tabs** + **1 PowerShell Window** + **Docker Desktop GUI** are open:
-1. **TrackAsap App (Nginx Proxy):** `http://localhost:3000`
-2. **Backend Deep Health & Metrics:** `http://localhost:5000/api/health/deep` (and `/metrics`)
-3. **Prometheus Targets & Alerts:** `http://localhost:9090/targets` & `http://localhost:9090/alerts`
-4. **Grafana Dashboard (`admin` / `trackasap_admin`):** `http://localhost:3001/d/trackasap-overview` *(set refresh to `5s`)*
-5. **Nagios Core (`nagiosadmin` / `trackasap_nagios`):** `http://localhost:8085/nagios/` → **Services**
+| **Terraform** (`devops/terraform/`) | **The Architect / Builder** | Creates AWS EC2 servers, firewalls (Security Groups), and SSH keys from code (`terraform apply`), and auto-writes the server IP list for Ansible. |
+| **Docker & Compose** (`docker-compose.yml`) | **Shipping Containers** | Packs Frontend, Backend, Redis, Prometheus, Grafana, and Nagios into identical isolated containers that boot in strict healthcheck order over `trackasap-net`. |
+| **Nginx** (`:3000` / `:80`) | **The Front-Door Receptionist** | Serves the website, compresses files with `gzip`, and routes `/api/*` requests safely to the hidden Express backend. |
+| **Ansible** (`devops/ansible/`) | **The Remote Robot (Push CMS)** | Connects over SSH (`site.yml` / `aws_ec2_nagios_only.yml`), installs software, injects configs, and guarantees running twice makes **0 redundant changes** (idempotency). |
+| **Puppet + Hiera** (`devops/puppet/`) | **The Security Guard (Pull/Drift CMS)** | Continuously checks host rules (Docker log size caps `50m × 3`, Nginx `/metrics` IP lock, NRPE checks) so manual edits can't cause drift. |
+| **Prometheus + Exporters** (`:9090`) | **The Flight Data Recorder** | Pulls live numbers (`/metrics`, CPU/RAM via `node-exporter`, cache stats via `redis-exporter`) every 15 seconds and evaluates **6 alert rules**. |
+| **Grafana** (`:3001`) | **The Live Cockpit Dashboard** | Auto-loads an 8-panel visual dashboard showing RPS, P95 latency, memory, event-loop lag, and DB/Redis status. |
+| **Nagios Core + NRPE** (`:8085`) | **The Smoke Alarm** | Actively pings servers/ports and runs `check_trackasap_health.sh` to report green **`OK`**, yellow **`WARNING`**, or red **`CRITICAL`**. |
+| **GitHub Actions + `verify_devops.py`** | **The Automated Inspector** | Automatically runs 35 backend Jest tests, 14 frontend Vitest tests + Vite build, and 49 config checks on every push. |
 
 ---
 
-### Demo 1: Container Topology & Live Code/Telemetry Injection (1.5 min)
-**Show:** Docker Desktop GUI (**8 healthy containers**), then PowerShell:
+## Part 2: Beginner Step-by-Step Setup (Choose Local, AWS EC2, or Both!)
+
+### Option A: Run Full 8-Container Stack Locally (Laptop)
+
+#### Step 1: Prerequisites (One-Time)
+1. Install **Docker Desktop** (Windows/Mac) and **Python 3.10+**.
+2. Open **Docker Desktop** and wait until the bottom-left engine status turns **green (Running)**.
+3. *(First time only)* Install Python YAML checker:
+   ```powershell
+   pip install pyyaml
+   ```
+
+#### Step 2: Clone the `devops` Branch & Start Everything
 ```powershell
-# 1. Show all 8 containers & healthchecks live
+git clone -b devops https://github.com/rajgupta04/TrackAsap.git
+cd TrackAsap
+
+# Add your backend/.env file (PORT=8080, MONGODB_URI=..., JWT_SECRET=...)
+# Then launch all 8 containers (App + Monitoring):
+docker compose -f docker-compose.yml -f docker-compose.monitoring.yml up -d --build
+```
+
+#### Step 3: Verify All 8 Containers Are Running
+```powershell
 docker ps --filter "name=trackasap-" --format "table {{.Names}}\t{{.Status}}\t{{.Ports}}"
+```
+You should see **`trackasap-frontend (healthy)`**, **`trackasap-backend (healthy)`**, **`trackasap-redis (healthy)`**, **`trackasap-prometheus`**, **`trackasap-grafana`**, **`trackasap-nagios`**, **`trackasap-redis-exporter`**, and **`trackasap-node-exporter`**.
 
-# 2. Prove Nginx reverse-proxy routes /api/* into Backend container
-(Invoke-WebRequest -UseBasicParsing http://localhost:3000/api/health/deep).Content
-```
-**Live Traffic / Metrics Injection:**
-> "Watch Grafana's HTTP Request Rate and Prometheus `/metrics` as I inject a live traffic burst through the Nginx reverse proxy:"
-```powershell
-1..50 | ForEach-Object { Invoke-WebRequest -UseBasicParsing http://localhost:3000/api/health | Out-Null }
-```
-- Point at **Grafana (`:3001`)**: RPS curve jumps immediately; P95/P50 latency updates live.
-- Point at **`http://localhost:5000/metrics`**: `trackasap_http_requests_total` counter incremented with normalized routes.
+#### Step 4: Open the 5 Live Browser Tabs
+| Tab | What It Shows | Exact URL | Login |
+| :---: | :--- | :--- | :--- |
+| **1** | **TrackAsap App (Nginx → Express)** | `http://localhost:3000` | — |
+| **2** | **Deep Health & Raw Metrics** | `http://localhost:5000/api/health/deep`<br>`http://localhost:5000/metrics` | — |
+| **3** | **Prometheus Targets & Alerts** | `http://localhost:9090/targets`<br>`http://localhost:9090/alerts` | — |
+| **4** | **Grafana Live Dashboard** | `http://localhost:3001/d/trackasap-overview` | `admin` / `trackasap_admin` |
+| **5** | **Nagios Core Active Monitor** | `http://localhost:8085/nagios/` | `nagiosadmin` / `trackasap_nagios` |
 
 ---
 
-### Demo 2: Live Code / Config Validation Injection — CMS & IaC Gate (1.5 min)
-> "Before any config touches production, our pipeline validates Terraform, Ansible, Puppet, Nagios, and Docker Compose locally and in GitHub Actions:"
-```powershell
-# Run full DevOps multi-linter (YAML, JSON, Nagios CFG, Puppet PP, Terraform HCL, Compose)
-python s:\Workplace\TrackAsap\devops\scripts\verify_devops.py
+### Option B: Run Ansible + Nginx + Nagios Live on AWS EC2 (`Amazon Linux 2023` Free Tier)
+
+> **Why this split works great on a 1 GB EC2:** You don't need `.env` database secrets or heavy builds on EC2. Ansible sets up **Nginx (CloudOps Showcase)** + **Nagios Core (`:8085`)** cleanly on AWS, while your laptop runs the full 8-container app stack!
+
+#### Step 1: Launch Free Tier EC2 in AWS Console
+1. Go to **AWS Console → EC2 → Launch instance** (region: **Mumbai `ap-south-1`**).
+2. Name: `trackasap-ec2`, OS: **Amazon Linux 2023 AMI**, Type: **`t3.micro`** (Free Tier, 1 GB RAM).
+3. Key pair: Create/select one (or connect straight from browser via **EC2 Instance Connect**).
+4. Click **Launch instance**.
+
+#### Step 2: Open Required Firewall Ports (Security Group)
+1. Click your EC2 instance → **Security** tab → click the **Security group** → **Edit inbound rules**.
+2. Make sure these rules exist, then click **Save rules**:
+   - **SSH (`22`)** — `0.0.0.0/0` (or *My IP*)
+   - **HTTP (`80`)** — `0.0.0.0/0` *(Nginx status website)*
+   - **HTTPS (`443`)** — `0.0.0.0/0`
+   - **Custom TCP (`8085`)** — `0.0.0.0/0` (or *My IP*) *(Nagios Core UI)*
+
+#### Step 3: Connect & Run Ansible Inside EC2
+Click **Connect → EC2 Instance Connect → Connect** in AWS Console, then paste these 4 lines:
+```bash
+sudo dnf install -y git
+sudo dnf install -y ansible-core || (sudo dnf install -y python3-pip && sudo pip3 install ansible-core)
+git clone -b devops https://github.com/rajgupta04/TrackAsap.git ~/TrackAsap
+sudo ansible-playbook -i "localhost," -c local ~/TrackAsap/devops/ansible/playbooks/aws_ec2_nagios_only.yml
 ```
-*(If time permits, also show `ansible-playbook` + `puppet parser validate` or `nagios -v` inside the running container:)*
-```powershell
-docker exec trackasap-nagios /opt/nagios/bin/nagios -v /opt/nagios/etc/nagios.cfg | Select-Object -Last 6
-```
+
+#### Step 4: Open Your Live AWS URLs (Use `http://`, Not `https://`)
+- **EC2 Live Status UI (with real EC2 Hostname & IPs injected by Ansible):** `http://<EC2_PUBLIC_IP>/`
+- **EC2 Nagios Dashboard:** `http://<EC2_PUBLIC_IP>:8085/nagios/` (`nagiosadmin` / `trackasap_nagios`)
 
 ---
 
-### Demo 3: Live Fault Failure #1 — Fail-Open Redis Degradation (2 min)
-> "Now let's break something on purpose. What happens if our Redis cache container freezes or goes down in production? Most apps crash—TrackAsap is engineered to **fail open** to MongoDB while immediately alerting SREs."
+## Part 3: The Live Demo Playbook (Step-by-Step Execution)
 
+Run these 5 demos in order during your presentation:
+
+### Demo 1: Live Traffic & Code/Telemetry Injection (Local)
+Show that traffic hitting Nginx flows through Express and plots in Grafana within seconds:
+1. In **Grafana (`http://localhost:3001/d/trackasap-overview`)**, set the top-right auto-refresh dropdown to **`5s`**.
+2. In PowerShell, inject 50 live HTTP requests through Nginx (`:3000`):
+   ```powershell
+   1..50 | ForEach-Object { Invoke-WebRequest -UseBasicParsing http://localhost:3000/api/health | Out-Null }
+   ```
+3. **Point Out:** Grafana **HTTP Request Rate** spikes immediately, **P95/P50 Latency** updates from Prometheus buckets, and `http://localhost:5000/metrics` increments `trackasap_http_requests_total`.
+
+---
+
+### Demo 2: Pre-Flight Config & CMS Validation + Idempotency
+Prove that Terraform, Ansible, Puppet, Nagios, and Docker configs are verified automatically:
+
+**Locally (PowerShell):**
 ```powershell
-# Inject Fault 1: Freeze Redis container live
+python devops/scripts/verify_devops.py
+```
+**On AWS EC2 (Prove Ansible Idempotency):**
+```bash
+# Running the exact same playbook a second time produces changed=0!
+sudo ansible-playbook -i "localhost," -c local ~/TrackAsap/devops/ansible/playbooks/aws_ec2_nagios_only.yml
+```
+> **Explain:** *"Notice `changed=0`! Ansible checked Nginx, Docker, files, and Nagios, saw they were already in the desired state, and touched nothing."*
+
+---
+
+### Demo 3: Live Fault Failure #1 — Redis Cache Freeze (Fail-Open Resilience)
+Show what happens when Redis freezes locally (`trackasap-redis`):
+```powershell
 docker pause trackasap-redis
 ```
-1. **API Proof:** Refresh `http://localhost:5000/api/health/deep` → **`"status": "degraded"`**, **`"redis": {"connected": false}`**, yet **`http://localhost:3000` still loads**!
-2. **Grafana (`:3001`):** **Redis Cache Status** panel flips orange **`FAIL-OPEN`**.
-3. **Nagios (`:8085`):** Click **Services → `Backend Deep Dependency Health` → Re-schedule the next check of this service** → status flips to yellow **`WARNING - Redis degraded/unreachable; cache failing open`**.
-4. **Prometheus (`:9090/alerts`):** `TrackAsapRedisDisconnected` begins pending/firing.
-
-**Restore:**
-```powershell
-docker unpause trackasap-redis
-```
-- Re-schedule Nagios check → flips straight back to green **`OK`**; Grafana turns green **`READY`**.
-
----
-
-### Demo 4: Live Fault Failure #2 — Total Service Outage & Health Recovery (1.5 min)
-> "Now what if the Express Backend container completely crashes?"
-
-```powershell
-# Inject Fault 2: Kill the Backend API container
-docker stop trackasap-backend
-```
-1. **Nagios (`:8085`):** Re-schedule `Backend Liveness Check` or `Backend Deep Dependency Health` → turns red **`CRITICAL - Backend unreachable`**.
-2. **Prometheus (`:9090/targets` & `/alerts`):** `trackasap-backend` target turns red **`DOWN`** and `TrackAsapBackendDown` fires.
+1. Open **`http://localhost:5000/api/health/deep`** → `"status"` flips to **`"degraded"`** (`"redis": {"connected": false}`), **while `http://localhost:3000` still works** (TrackAsap fails open to MongoDB!).
+2. In **Grafana (`:3001`)**: **Redis Cache Status** turns orange **`FAIL-OPEN`**.
+3. In **Nagios (`:8085`)**: **Services → `Backend Deep Dependency Health` → Re-schedule the next check** → turns yellow **`WARNING - Redis degraded/unreachable; cache failing open`**.
+4. In **Prometheus (`:9090/alerts`)**: `TrackAsapRedisDisconnected` starts firing.
 
 **Recover:**
 ```powershell
-docker start trackasap-backend
+docker unpause trackasap-redis
 ```
-- Show Docker running the built-in `HEALTHCHECK` (`starting` → `healthy`), Nginx automatically resuming `/api/*` routing, and Nagios/Prometheus returning green **`UP` / `OK`**.
+Re-schedule Nagios check → flips back to green **`OK`** and Grafana returns to **`READY`**.
 
 ---
 
-### Demo 5: Checkpoint Retention & Persistent Volumes (1.5 min)
-> "Finally, what happens to our monitoring history, Grafana dashboards, and Redis cache when containers restart? Do we lose checkpoints and historical metrics? **No**—because named Docker volumes and GitOps provisioning preserve state across restarts."
+### Demo 4: Live Fault Failure #2 — Service Crash & Automated Recovery
 
+**Path A — Local Backend Crash & Docker Healthcheck Recovery:**
 ```powershell
-# 1. Inspect persistent named volumes retaining TSDB metrics, dashboards, and Redis AOF state
+docker stop trackasap-backend
+```
+- In **Nagios (`:8085`)**: re-schedule **`Backend Liveness Check`** → turns red **`CRITICAL`**.
+- In **Prometheus (`:9090/targets`)**: `trackasap-backend` shows **`DOWN`**.
+- Recover:
+  ```powershell
+  docker start trackasap-backend
+  ```
+
+**Path B — AWS EC2 Live Failure & Ansible Self-Recovery:**
+```bash
+# 1. Simulate Nginx crash on AWS EC2
+sudo ansible localhost -c local -m service -a "name=nginx state=stopped"
+```
+- Refresh `http://<EC2_PUBLIC_IP>/` (site down) and check Nagios `http://<EC2_PUBLIC_IP>:8085/nagios/` → **Services → `HTTP Nginx Showcase` turns red `CRITICAL`** (`Connection refused`).
+```bash
+# 2. Recover automatically by re-running Ansible
+sudo ansible-playbook -i "localhost," -c local ~/TrackAsap/devops/ansible/playbooks/aws_ec2_nagios_only.yml
+```
+- Nagios turns green **`OK`** and `http://<EC2_PUBLIC_IP>/` loads cleanly again!
+
+---
+
+### Demo 5: Checkpoint Retention & Persistent State Across Restarts
+Prove that restarting monitoring containers does **not** erase dashboards or metric history:
+```powershell
+# Inspect persistent named volumes
 docker volume ls --filter "name=trackasap"
 
-# 2. Restart Prometheus & Grafana containers cleanly and prove dashboards + metric history survive
+# Restart Prometheus & Grafana live
 docker restart trackasap-prometheus trackasap-grafana
 ```
-1. Refresh **Grafana (`:3001/d/trackasap-overview`)**:
-   - The 8-panel dashboard reloads automatically via `devops/grafana/provisioning/` (zero manual setup), **AND all historical RPS/latency spikes from Demo 1–4 are still intact on the graph** from `prometheus_data`!
-2. Show **Redis AOF (`--appendonly yes`)** storing cache checkpoints inside `redis_data`.
-3. Show **GitHub Actions UI (`https://github.com/rajgupta04/TrackAsap/actions`)** on branch `devops`: all 3 CI jobs (**Backend Jest 35/35**, **Frontend Vitest 14/14 + Build**, **`devops-verify`**) green.
+- Refresh **`http://localhost:3001/d/trackasap-overview`**:
+  1. The 8-panel dashboard comes straight back with **zero manual setup** (auto-provisioned from `devops/grafana/provisioning/`).
+  2. All previous RPS/latency spikes from Demos 1–4 are **still retained** in `prometheus_data`.
+  3. Redis preserves keys via AOF (`--appendonly yes`) inside `redis_data`.
 
 ---
 
-## Closing Statement (30 sec)
-> "To summarize: TrackAsap started with fragile manual server setup. By combining **Terraform** for cloud provisioning, **Ansible + Puppet** for push deploys and drift control, **Docker Compose + Nginx** for reproducible runtime, and **Prometheus + Grafana + Nagios** for dual-layer observability, we proved live that TrackAsap can **detect faults automatically, fail open safely, retain metric checkpoints across restarts, and recover cleanly with a single command.** Thank you—happy to take questions!"
+## Part 4: Beginner Troubleshooting Cheat Sheet
+
+| Issue | Quick Fix |
+| :--- | :--- |
+| **`http://<EC2_IP>` spins forever / times out** | Check AWS **Security Group → Inbound rules** has `80` and `8085` saved, AND make sure your browser URL starts with **`http://`** (not `https://`). |
+| **`docker: failed to connect to dockerDesktopLinuxEngine`** | Open **Docker Desktop** from Windows Start Menu and wait until the engine icon turns green, then run `docker compose -f docker-compose.yml -f docker-compose.monitoring.yml up -d`. |
+| **Nagios asks for login repeatedly or gives 401** | Use `nagiosadmin` / `trackasap_nagios` (or check `docker-compose.monitoring.yml` / `aws_ec2_nagios_only.yml`). |
+| **EC2 Nagios shows `PENDING` at first** | Wait 30–60 seconds or click the service name → **Re-schedule the next check of this service** → **Commit**. |
+| **Forgot EC2 Public IP** | Inside EC2 terminal run: `curl -s http://checkip.amazonaws.com` |
