@@ -1,5 +1,5 @@
 /* ==========================================================================
-   CloudForge — main.js
+   TrackAsap CloudOps — main.js
    Vanilla JS: draggable nodes + live wires, server-info fill, scrollspy,
    scroll-reveal, parallax, mobile stacking. No dependencies.
    ========================================================================== */
@@ -315,11 +315,11 @@
     const reportBtn = document.getElementById('reportBtn');
     if (reportBtn) {
       reportBtn.addEventListener('click', () => {
-        showToast('Thanks — report noted. (Demo placeholder)');
+        showToast('Nagios telemetry active on port 8085 (/nagios).');
       });
     }
     const githubBtn = document.getElementById('githubBtn');
-    if (githubBtn) githubBtn.setAttribute('aria-label', 'View CloudForge on GitHub (placeholder)');
+    if (githubBtn) githubBtn.setAttribute('aria-label', 'View TrackAsap DevOps on GitHub');
   }
 
   let toastEl = null;
