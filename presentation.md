@@ -47,6 +47,42 @@
 
 ---
 
+### 1.4 How to Explain the Whole Flow (60-Second Master Story)
+
+```text
+[1. Developer Pushes Code to `devops` Branch]
+        │
+        ▼
+[2. GitHub Actions CI + verify_devops.py]
+    └── Runs 35 Jest tests, 14 Vitest tests + Vite build, YAML/JSON/HCL/Puppet/Compose checks
+        │
+        ▼
+[3. Infrastructure & Configuration Management (IaC + CMS)]
+    ├── Terraform      → Provisions AWS t3.micro EC2, Security Groups & generates inventory
+    ├── Ansible (Push) → Configures Nginx + live EC2 metadata (server-info.js) + Nagios Core
+    └── Puppet (Pull)  → Enforces continuous drift control (Docker logs, /metrics IP lock, NRPE)
+        │
+        ▼
+[4. Runtime Architecture]
+    ├── AWS EC2 (http://3.111.50.107)   → Nginx showcase + live EC2 facts + Nagios (:8085/nagios/)
+    └── Local Docker Stack (trackasap-net)
+          └── User (:3000 Nginx) → Express (:5000) → Redis (:6379) + Cosmos DB
+        │
+        ▼
+[5. Dual-Layer Observability & Fault Recovery]
+    ├── Metrics & Graphs: Express /metrics → Prometheus (:9090, 15s) → Grafana (:3001)
+    └── Active Alarms:    Nagios (:8085) checks HTTP/PING/SSH + check_trackasap_health.sh
+```
+
+**Read-Out-Loud Script (Point at Screen While Speaking):**
+> "Everything works in one connected pipeline from Git to live monitoring:
+> 1. **First, Quality Gate:** Every commit to `devops` triggers GitHub Actions (`verify_devops.py`, Jest, Vitest), catching syntax or config errors before deployment.
+> 2. **Second, Provision & Configure (CMS):** **Terraform** defines the AWS cloud footprint, **Ansible** pushes the setup—installing Nginx and Nagios on EC2—and **Puppet + Hiera** locks host files against manual drift. On our live EC2 page (`http://3.111.50.107/`), Ansible dynamically queried AWS Metadata (IMDSv2) at deploy time to inject the real Hostname (`ip-172-31-28-30`), Private IP, and Public IP (`3.111.50.107`).
+> 3. **Third, Containerized App Runtime:** Locally over Docker's `trackasap-net`, **Nginx** (`:3000`) reverse-proxies `/api/*` to the **Node 20 Express backend** (`:5000`), which uses **Redis** (`:6379`) with fail-open resilience backed by **Cosmos DB**.
+> 4. **Fourth, Dual-Layer Monitoring:** Notice on the static showcase card it states *'Illustrative — live status is on the Nagios dashboard'*. Real-time monitoring happens in two places: **Prometheus + Grafana** (`:9090` & `:3001`) collect time-series traffic, latency, and lag trends every 15 seconds, while **Nagios** (`:8085`) runs active pass/fail probes—turning **`WARNING`** if Redis fails open or **`CRITICAL`** if Nginx/Backend stops, until Ansible or Docker restores it back to **`OK`**."
+
+---
+
 ## Part 2: Beginner Step-by-Step Setup (Choose Local, AWS EC2, or Both!)
 
 ### Option A: Run Full 8-Container Stack Locally (Laptop)
