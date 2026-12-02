@@ -10,7 +10,9 @@ Infrastructure-as-Code, containerization, and monitoring stack for **TrackAsap**
 | **Prometheus** | `devops/prometheus/prometheus.yml`, `alerts.yml` | Scrapes `/metrics` on TrackAsap API + Redis + Node Exporter with 6 production alert rules |
 | **Prometheus & Grafana** | [`docker-compose.monitoring.yml`](../docker-compose.monitoring.yml) | Scrape config + alerts + provisioned Grafana dashboard (`:3001`) + Nagios (`:8085`) |
 | **Nagios** | `devops/nagios/objects/`, `devops/nagios/plugins/check_trackasap_health.sh` | Host/service monitoring + custom deep-health plugin checking `/api/health/deep` (`:8085`) |
-| **Ansible** | `devops/ansible/` | Playbooks (`site.yml`, `deploy.yml`) & roles (`docker_host`, `trackasap_app`, `monitoring_agent`) |
+| **Terraform** | `devops/terraform/*.tf` | Provisions AWS `t3.micro` (1 GB Free Tier EC2), Security Groups, key pair & generates `hosts.generated.ini` |
+| **Ansible** | `devops/ansible/` | Playbooks (`aws_1gb_site.yml`, `aws_deploy.yml`, `site.yml`, `deploy.yml`) + CloudForge & TrackAsap roles |
+| **Easy AWS Hosting** | [`AWS_EASY_DEPLOY.md`](./AWS_EASY_DEPLOY.md) | Step-by-step zero-headache guide for deploying onto a fresh AWS account (`t3.micro`) |
 | **Puppet** | `devops/puppet/` | Hiera + manifests (`init.pp`, `docker.pp`, `nginx.pp`, `nagios_nrpe.pp`) for server state drift control |
 
 ## Quick Start

@@ -1,0 +1,104 @@
+---
+- name: Configure TrackAsap CloudOps Showcase (Nginx) + Nagios Core on AWS EC2 (Amazon Linux 2023)
+  hosts: all
+  become: true
+  vars:
+    web_root: /usr/share/nginx/html
+    repo_root: /home/ec2-user/TrackAsap
+    nagios_user: nagiosadmin
+    nagios_pass: "{{ vault_nagios_admin_password | default('trackasap_nagios') }}"
+
+  tasks:
+    - name: Install Nginx and Docker on Amazon Linux 2023
+      ansible.builtin.dnf:
+        name:
+          - nginx
+          - docker
+        state: present
+
+    - name: Ensure Docker service is running and enabled
+      ansible.builtin.service:
+        name: docker
+        state: started
+        enabled: true
+
+    - name: Ensure Nginx web root exists
+      ansible.builtin.file:
+        path: "{{ web_root }}"
+        state: directory
+        owner: nginx
+        group: nginx
+        mode: "0755"
+
+    - name: Copy TrackAsap CloudOps showcase static site
+      ansible.builtin.copy:
+        src: "{{ repo_root }}/devops/ansible/roles/webserver/files/site/"
+        dest: "{{ web_root }}/"
+        remote_src: true
+        owner: nginx
+        group: nginx
+        mode: preserve
+
+    - name: Discover EC2 public IP via IMDSv2 (fallback to private IP)
+      ansible.builtin.shell: |
+        TOKEN=$(curl -sS -X PUT "http://169.254.169.254/latest/api/token" -H "X-aws-ec2-metadata-token-ttl-seconds: 60" || true)
+        if [ -n "$TOKEN" ]; then
+          curl -sS -H "X-aws-ec2-metadata-token: $TOKEN" http://169.254.169.254/latest/meta-data/public-ipv4 || echo "{{ ansible_facts['default_ipv4']['address'] }}"
+        else
+          echo "{{ ansible_facts['default_ipv4']['address'] }}"
+        fi
+      register: ec2_public_ip
+      changed_when: false
+
+    - name: Render server-info.js with live EC2 metadata
+      ansible.builtin.copy:
+        dest: "{{ web_root }}/assets/js/server-info.js"
+        content: |
+          window.SERVER_INFO = {
+            hostname: "{{ ansible_facts['hostname'] }}",
+            privateIp: "{{ ansible_facts['default_ipv4']['address'] }}",
+            publicIp: "{{ ec2_public_ip.stdout | trim }}",
+            deployedAt: "{{ ansible_facts['date_time']['date'] }}"
+          };
+        owner: nginx
+        group: nginx
+        mode: "0644"
+
+    - name: Ensure Nginx is running and enabled
+      ansible.builtin.service:
+        name: nginx
+        state: started
+        enabled: true
+
+    - name: Ensure rendered Nagios EC2 config directory exists
+      ansible.builtin.file:
+        path: /opt/trackasap-nagios-ec2
+        state: directory
+        mode: "0755"
+
+    - name: Render Nagios EC2 host and service checks from Jinja2 template
+      ansible.builtin.template:
+        src: "{{ repo_root }}/devops/nagios/ec2-only/ec2-host.cfg.j2"
+        dest: /opt/trackasap-nagios-ec2/ec2-host.cfg
+        mode: "0644"
+      register: nagios_cfg_rendered
+
+    - name: Check if trackasap-ec2-nagios container is already running
+      ansible.builtin.command:
+        cmd: docker inspect -f '{{ "{{" }}.State.Running{{ "}}" }}' trackasap-ec2-nagios
+      register: nagios_container_state
+      failed_when: false
+      changed_when: false
+
+    - name: Start or recreate Nagios Core 4 container on port 8085
+      ansible.builtin.shell: |
+        docker rm -f trackasap-ec2-nagios >/dev/null 2>&1 || true
+        docker run -d --name trackasap-ec2-nagios --restart unless-stopped \
+          -p 8085:80 \
+          -e NAGIOSADMIN_USER="{{ nagios_user }}" \
+          -e NAGIOSADMIN_PASS="{{ nagios_pass }}" \
+          -v /opt/trackasap-nagios-ec2:/opt/nagios/etc/conf.d/ec2:ro \
+          --entrypoint /bin/bash \
+          jasonrivers/nagios:latest \
+          -c "rm -f /run/*.pid /run/apache2/*.pid /var/run/*.pid /var/run/apache2/*.pid /opt/nagios/var/nagios.lock && exec /usr/local/bin/start_nagios"
+      when: nagios_cfg_rendered.changed or (nagios_container_state.stdout | trim) != "true"

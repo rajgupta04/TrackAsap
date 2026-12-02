@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TrackAsap CloudOps — Automated AWS EC2 1 GB Infrastructure</title>
+<meta name="description" content="Automated AWS EC2 1 GB Provisioning, CMS, and Observability for TrackAsap Using Terraform, Ansible, Puppet, Nginx, and Nagios.">
+<link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body>
+
+<!-- ===================== TOP TOOLBAR ===================== -->
+<header class="toolbar" id="top">
+  <div class="toolbar-inner">
+    <a class="brand" href="#overview" aria-label="TrackAsap CloudOps home">
+      <svg class="brand-mark" viewBox="0 0 24 24" aria-hidden="true">
+        <circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/>
+        <path d="M12 3a9 9 0 0 1 9 9" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" opacity=".45"/>
+        <circle cx="12" cy="12" r="3" fill="currentColor"/>
+      </svg>
+      <span class="brand-name">TrackAsap CloudOps</span>
+    </a>
+
+    <nav class="tabs" aria-label="Sections">
+      <a class="tab is-active" href="#overview" data-spy="overview">Overview</a>
+      <a class="tab" href="#architecture" data-spy="architecture">Architecture</a>
+      <a class="tab" href="#monitoring" data-spy="monitoring">Monitoring</a>
+      <a class="tab" href="#testing" data-spy="testing">Testing</a>
+    </nav>
+
+    <div class="toolbar-file" aria-hidden="true">
+      <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path fill="currentColor" d="M3 1h7l3 3v11H3z" opacity=".9"/><path fill="currentColor" d="M10 1v3h3z" opacity=".6"/></svg>
+      <span>trackasap-devops-azure</span>
+    </div>
+
+    <div class="toolbar-actions">
+      <a class="btn btn-primary" href="#" id="githubBtn">
+        <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>
+        View on GitHub
+      </a>
+      <button class="btn btn-ghost" type="button" id="reportBtn">
+        <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.4" d="M4 1.5h5.2L13 5v9.5H4z"/><path fill="none" stroke="currentColor" stroke-width="1.4" d="M9.2 1.5V5H13"/><path fill="currentColor" d="M6 8h5v1.1H6zM6 10.4h5v1.1H6z"/></svg>
+        Report
+      </button>
+    </div>
+  </div>
+</header>
+
+<main>
+
+<!-- ===================== 1. HERO / WORKFLOW CANVAS ===================== -->
+<section class="hero" id="overview" aria-labelledby="hero-title">
+  <div class="glow glow-pink" data-parallax="0.04" aria-hidden="true"></div>
+  <div class="glow glow-blue" data-parallax="-0.03" aria-hidden="true"></div>
+  <div class="glow glow-lavender" data-parallax="0.05" aria-hidden="true"></div>
+
+  <div class="hero-copy reveal">
+    <p class="eyebrow">INT-333 · Cloud DevOps Project</p>
+    <h1 id="hero-title">TrackAsap CloudOps</h1>
+    <p class="subtitle">
+      Automated AWS EC2 1 GB Provisioning, CMS, and
+      Observability for TrackAsap Using Terraform, Ansible, Puppet, and Nagios.
+    </p>
+  </div>
+
+  <!-- Node-graph canvas -->
+  <div class="canvas" id="canvas" aria-label="Workflow diagram: Terraform provisions infrastructure, Ansible configures it, Nagios monitors it.">
+    <svg class="wires" id="wires" aria-hidden="true"></svg>
+
+    <!-- Floating collaborator cursors -->
+    <div class="cursor-tag cursor-tag--yellow" data-drift="1" aria-hidden="true">
+      <svg viewBox="0 0 16 16" width="14" height="14"><path fill="currentColor" d="M1 1l5.5 13 2.2-5.6L14.3 6.2z"/></svg>
+      <span>Terraform</span>
+    </div>
+    <div class="cursor-tag cursor-tag--blue" data-drift="2" aria-hidden="true">
+      <svg viewBox="0 0 16 16" width="14" height="14"><path fill="currentColor" d="M1 1l5.5 13 2.2-5.6L14.3 6.2z"/></svg>
+      <span>Ansible</span>
+    </div>
+    <div class="cursor-tag cursor-tag--pink" data-drift="3" aria-hidden="true">
+      <svg viewBox="0 0 16 16" width="14" height="14"><path fill="currentColor" d="M1 1l5.5 13 2.2-5.6L14.3 6.2z"/></svg>
+      <span>Nagios</span>
+    </div>
+
+    <!-- Node 1: Terraform -->
+    <article class="node node--terraform" data-node="terraform" tabindex="0" role="button"
+             aria-label="Terraform node. Click to view architecture details.">
+      <header class="node-head">
+        <span class="node-icon node-icon--tf" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M12 2 3 7v10l9 5 9-5V7l-9-5zm0 2.3 6.5 3.6L12 11.5 5.5 7.9 12 4.3zM5 9.3l6 3.4v6.9l-6-3.4V9.3zm14 0v6.9l-6 3.4v-6.9l6-3.4z"/></svg>
+        </span>
+        <div>
+          <h3 class="node-title">Terraform</h3>
+          <p class="node-sub">Provision</p>
+        </div>
+      </header>
+      <ul class="node-rows">
+        <li><span class="row-dot row-dot--purple"></span>AWS t3.micro (1 GB)</li>
+        <li><span class="row-dot row-dot--purple"></span>Security Groups</li>
+        <li><span class="row-dot row-dot--purple"></span>Key Pair</li>
+        <li><span class="row-dot row-dot--purple"></span>Inventory</li>
+      </ul>
+      <span class="port port--out" data-port="terraform-out" aria-hidden="true"><i>inventory</i></span>
+    </article>
+
+    <!-- Node 2: Ansible -->
+    <article class="node node--ansible" data-node="ansible" tabindex="0" role="button"
+             aria-label="Ansible node. Click to view architecture details.">
+      <header class="node-head">
+        <span class="node-icon node-icon--an" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M12 1 3 5v6c0 5.2 3.9 9.7 9 11 5.1-1.3 9-5.8 9-11V5l-9-4zm0 2.2 7 3.1v4.7c0 4.3-3 8-7 9.2-4-1.2-7-4.9-7-9.2V6.3l7-3.1zM11 7h2v6h-2zM11 15h2v2h-2z"/></svg>
+        </span>
+        <div>
+          <h3 class="node-title">Ansible</h3>
+          <p class="node-sub">Configure</p>
+        </div>
+      </header>
+      <ul class="node-rows">
+        <li><span class="row-dot row-dot--cyan"></span>Nginx</li>
+        <li><span class="row-dot row-dot--cyan"></span>NRPE agent</li>
+        <li><span class="row-dot row-dot--cyan"></span>Nagios</li>
+        <li><span class="row-dot row-dot--cyan"></span>Templates</li>
+      </ul>
+      <span class="port port--in"  data-port="ansible-in"  aria-hidden="true"></span>
+      <span class="port port--out" data-port="ansible-out" aria-hidden="true"></span>
+    </article>
+
+    <!-- Node 3: Nagios -->
+    <article class="node node--nagios" data-node="nagios" tabindex="0" role="button"
+             aria-label="Nagios node. Click to view monitoring details.">
+      <header class="node-head">
+        <span class="node-icon node-icon--ng" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm-1 5h2v7h-2zm0 9h2v2h-2z" opacity="0"/><path fill="currentColor" d="M12 2a10 10 0 1 0 .001 20.001A10 10 0 0 0 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z"/></svg>
+        </span>
+        <div>
+          <h3 class="node-title">Nagios</h3>
+          <p class="node-sub">Monitor</p>
+        </div>
+      </header>
+      <ul class="node-rows">
+        <li><span class="status-dot status-dot--ok" aria-hidden="true"></span>PING</li>
+        <li><span class="status-dot status-dot--ok" aria-hidden="true"></span>HTTP</li>
+        <li><span class="status-dot status-dot--ok" aria-hidden="true"></span>SSH</li>
+        <li><span class="status-dot status-dot--ok" aria-hidden="true"></span>Disk</li>
+        <li><span class="status-dot status-dot--ok" aria-hidden="true"></span>CPU Load</li>
+      </ul>
+      <span class="port port--in"  data-port="nagios-in"  aria-hidden="true"></span>
+      <span class="port port--out" data-port="nagios-out" aria-hidden="true"></span>
+    </article>
+
+    <!-- Node 4: Live Result -->
+    <article class="node node--result" data-node="result" tabindex="0" role="button"
+             aria-label="Live result preview node.">
+      <div class="result-glow" aria-hidden="true"></div>
+      <header class="node-head">
+        <span class="node-icon node-icon--res" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M3 4h18v12H3z" opacity=".35"/><path fill="none" stroke="currentColor" stroke-width="1.6" d="M3 4h18v12H3z"/><path fill="currentColor" d="M7 8h6v2H7zm0 4h10v2H7z"/></svg>
+        </span>
+        <div>
+          <h3 class="node-title">Live Result</h3>
+          <p class="node-sub">Pipeline output</p>
+        </div>
+      </header>
+      <div class="result-hero">
+        <span class="pulse-dot" aria-hidden="true"></span>
+        <p class="result-status">Target state: <strong>Healthy</strong></p>
+      </div>
+      <p class="result-note">Illustrative — live status is on the Nagios dashboard</p>
+
+      <dl class="server-details" id="serverDetails">
+        <div class="sd-row"><dt>Hostname</dt><dd data-field="hostname">N/A</dd></div>
+        <div class="sd-row"><dt>Private IP</dt><dd data-field="privateIp">N/A</dd></div>
+        <div class="sd-row"><dt>Public IP</dt><dd data-field="publicIp">N/A</dd></div>
+        <div class="sd-row"><dt>Deployed at</dt><dd data-field="deployedAt">N/A</dd></div>
+        <div class="sd-row"><dt>Served by</dt><dd>Nginx</dd></div>
+      </dl>
+      <span class="port port--in" data-port="result-in" aria-hidden="true"></span>
+    </article>
+  </div>
+</section>
+
+<!-- ===================== 2. ARCHITECTURE ===================== -->
+<section class="section" id="architecture" aria-labelledby="arch-title">
+  <div class="section-head reveal">
+    <p class="eyebrow">System design</p>
+    <h2 id="arch-title">Architecture</h2>
+    <p class="section-sub">Terraform provisions the AWS t3.micro footprint, Ansible & Puppet converge it, and Nagios monitors Node API + OS health via NRPE.</p>
+  </div>
+
+  <figure class="arch-figure reveal" aria-label="Architecture diagram">
+    <svg class="arch-svg" id="archSvg" viewBox="0 70 960 460" role="img" aria-labelledby="archSvgTitle">
+      <title id="archSvgTitle">Interactive diagram: Developer machine to Terraform to AWS VPC with Monitoring Node and TrackAsap EC2, configured by Ansible and monitored by Nagios via NRPE port 5666. Click a component for details.</title>
+      <defs>
+        <linearGradient id="nodeFill" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#1c1c21"/><stop offset="1" stop-color="#121215"/>
+        </linearGradient>
+      </defs>
+
+      <!-- Connections (drawn under boxes).
+           data-phases drives phase styling; ids feed the packet animation. -->
+      <g class="arch-wires" fill="none" stroke-width="1.6" stroke-linecap="round">
+        <path id="w-dev-tf"   d="M150 120 H210" class="wire wire--prov" data-phases="provision"/>
+        <path id="w-tf-mon"   d="M270 148 V178 H570 V190" class="wire wire--prov" data-phases="provision"/>
+        <path id="w-tf-web"   d="M212 148 H198 V500 H570 V394" class="wire wire--prov" data-phases="provision"/>
+        <path id="w-ans-mon"  d="M330 320 C 400 320, 430 240, 480 240" class="wire wire--conf" data-phases="configure"/>
+        <path id="w-ans-web"  d="M330 320 C 415 320, 440 362, 480 362" class="wire wire--conf" data-phases="configure"/>
+        <path id="w-web-mon"  d="M660 362 C 735 362, 735 282, 660 282" class="wire wire--mon" data-phases="monitor"/>
+      </g>
+      <g class="wire-labels">
+        <text x="298" y="170" class="wire-label" data-phases="provision">inventory</text>
+        <text x="430" y="300" class="wire-label wire-label--conf" data-phases="configure">playbook</text>
+        <text x="742" y="310" class="wire-label wire-label--mon" data-phases="monitor">NRPE :5666</text>
+      </g>
+
+      <!-- Animated packets riding the wires (removed for reduced motion) -->
+      <g class="packets" aria-hidden="true">
+        <circle class="packet packet--purple" r="3.2"><animateMotion dur="3.2s" repeatCount="indefinite"><mpath href="#w-dev-tf"/></animateMotion></circle>
+        <circle class="packet packet--purple" r="3.2"><animateMotion dur="4.2s" begin="-1.4s" repeatCount="indefinite"><mpath href="#w-tf-mon"/></animateMotion></circle>
+        <circle class="packet packet--purple" r="3.2"><animateMotion dur="5.2s" begin="-2.2s" repeatCount="indefinite"><mpath href="#w-tf-web"/></animateMotion></circle>
+        <circle class="packet packet--blue"   r="3.2"><animateMotion dur="3.8s" begin="-0.8s" repeatCount="indefinite"><mpath href="#w-ans-mon"/></animateMotion></circle>
+        <circle class="packet packet--blue"   r="3.2"><animateMotion dur="4.0s" begin="-2.6s" repeatCount="indefinite"><mpath href="#w-ans-web"/></animateMotion></circle>
+        <circle class="packet packet--green"  r="3.2"><animateMotion dur="3.0s" begin="-1.1s" repeatCount="indefinite"><mpath href="#w-web-mon"/></animateMotion></circle>
+      </g>
+
+      <!-- AWS VPC boundary -->
+      <rect x="400" y="150" width="520" height="330" rx="18" class="sg-box" data-phases="provision configure monitor"/>
+      <text x="416" y="172" class="sg-label">AWS · Default VPC</text>
+
+      <!-- Developer machine -->
+      <g class="arch-node" data-el="dev" data-phases="provision" tabindex="0" role="button"
+         aria-label="Developer machine — click for details">
+        <rect x="30" y="92" width="120" height="56" rx="14" class="box"/>
+        <text x="90" y="116" class="box-title" text-anchor="middle">Developer</text>
+        <text x="90" y="134" class="box-sub" text-anchor="middle">machine</text>
+      </g>
+
+      <!-- Terraform -->
+      <g class="arch-node" data-el="tf" data-phases="provision" tabindex="0" role="button"
+         aria-label="Terraform — click for details">
+        <rect x="210" y="92" width="120" height="56" rx="14" class="box box--accent"/>
+        <text x="270" y="116" class="box-title" text-anchor="middle">Terraform</text>
+        <text x="270" y="134" class="box-sub" text-anchor="middle">provision</text>
+      </g>
+
+      <!-- Ansible -->
+      <g class="arch-node" data-el="ansible" data-phases="configure" tabindex="0" role="button"
+         aria-label="Ansible — click for details">
+        <rect x="210" y="290" width="120" height="60" rx="14" class="box box--accent2"/>
+        <text x="270" y="316" class="box-title" text-anchor="middle">Ansible</text>
+        <text x="270" y="334" class="box-sub" text-anchor="middle">configure</text>
+      </g>
+
+      <!-- Monitoring Node (hosts Nagios Core 4) -->
+      <g class="arch-node" data-el="ec2mon" data-phases="provision configure monitor" tabindex="0" role="button"
+         aria-label="Monitoring Node — click for details">
+        <rect x="480" y="190" width="180" height="104" rx="14" class="box"/>
+        <circle cx="500" cy="214" r="4" class="dot dot--ok"/>
+        <text x="512" y="218" class="box-title">Monitoring Node</text>
+        <text x="512" y="236" class="box-sub">Nagios Core 4 server</text>
+        <text x="512" y="252" class="box-sub">private IP · AWS VPC</text>
+        <text x="512" y="268" class="box-sub">PING · HTTP · SSH</text>
+        <text x="512" y="284" class="box-sub">Disk · CPU Load</text>
+      </g>
+
+      <!-- TrackAsap EC2 -->
+      <g class="arch-node" data-el="ec2web" data-phases="provision configure monitor" tabindex="0" role="button"
+         aria-label="TrackAsap EC2 — click for details">
+        <rect x="480" y="330" width="180" height="64" rx="14" class="box"/>
+        <circle cx="500" cy="352" r="4" class="dot dot--ok"/>
+        <text x="512" y="356" class="box-title">TrackAsap EC2</text>
+        <text x="512" y="374" class="box-sub">Nginx + NRPE agent</text>
+        <text x="512" y="388" class="box-sub">private IP · AWS VPC</text>
+      </g>
+
+      <!-- Security-group labels, kept inside the VPC boundary -->
+      <text x="430" y="456" class="sg-sub">sg-app: SSH 22 (admin CIDR), HTTP/S 80/443</text>
+      <text x="430" y="472" class="sg-sub">sg-app: NRPE 5666 from sg-monitor</text>
+    </svg>
+  </figure>
+
+  <!-- Detail card: populated when a component is clicked/focused -->
+  <div class="arch-detail reveal" id="archDetail" aria-live="polite">
+    <h3 class="arch-detail-title" id="archDetailTitle">Select a component</h3>
+    <p class="arch-detail-text" id="archDetailText">Click any box in the diagram to inspect that part of the pipeline.</p>
+  </div>
+</section>
+
+<!-- ===================== 3. MONITORING ===================== -->
+<section class="section" id="monitoring" aria-labelledby="mon-title">
+  <div class="section-head reveal">
+    <p class="eyebrow">Observability</p>
+    <h2 id="mon-title">Monitoring</h2>
+    <p class="section-sub">Five service checks keep the provisioned environment honest.</p>
+  </div>
+
+  <div class="check-grid">
+    <article class="check-card reveal">
+      <span class="check-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" d="M2 12h4l3-8 4 16 3-8h6"/></svg></span>
+      <h3>PING</h3>
+      <p>Reachability of the web server — confirms it responds to ICMP echo.</p>
+      <span class="pill pill--ok">Expected: OK</span>
+    </article>
+    <article class="check-card reveal">
+      <span class="check-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.8"/><path fill="none" stroke="currentColor" stroke-width="1.8" d="M3 12h18M12 3c3 3.5 3 14.5 0 18-3-3.5-3-14.5 0-18z"/></svg></span>
+      <h3>HTTP</h3>
+      <p>Nginx serves the project page over port 80 with a 200 response.</p>
+      <span class="pill pill--ok">Expected: OK</span>
+    </article>
+    <article class="check-card reveal">
+      <span class="check-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22"><rect x="4" y="10" width="16" height="10" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path fill="none" stroke="currentColor" stroke-width="1.8" d="M8 10V7a4 4 0 0 1 8 0v3"/><circle cx="12" cy="15" r="1.6" fill="currentColor"/></svg></span>
+      <h3>SSH</h3>
+      <p>Secure shell login on port 22 using the provisioned key pair.</p>
+      <span class="pill pill--ok">Expected: OK</span>
+    </article>
+    <article class="check-card reveal">
+      <span class="check-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22"><ellipse cx="12" cy="6" rx="8" ry="3" fill="none" stroke="currentColor" stroke-width="1.8"/><path fill="none" stroke="currentColor" stroke-width="1.8" d="M4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg></span>
+      <h3>Disk Usage</h3>
+      <p>Root filesystem usage stays under the configured warning threshold.</p>
+      <span class="pill pill--ok">Expected: OK</span>
+    </article>
+    <article class="check-card reveal">
+      <span class="check-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" d="M4 18V9M10 18V5M16 18v-7M22 18H2"/></svg></span>
+      <h3>CPU Load</h3>
+      <p>15-minute load average monitored via NRPE on the web server.</p>
+      <span class="pill pill--ok">Expected: OK</span>
+    </article>
+  </div>
+  <p class="section-note reveal">Illustrative status, live values are on the Nagios dashboard.</p>
+</section>
+
+<!-- ===================== 4. TESTING / DEMO ===================== -->
+<section class="section" id="testing" aria-labelledby="test-title">
+  <div class="section-head reveal">
+    <p class="eyebrow">Verification</p>
+    <h2 id="test-title">Testing &amp; Demo</h2>
+    <p class="section-sub">Five scenarios verify that the pipeline is idempotent, detects failures and can be recovered with one command.</p>
+  </div>
+
+  <ol class="timeline">
+    <li class="tl-step reveal">
+      <span class="tl-node" aria-hidden="true"><svg viewBox="0 0 16 16" width="14" height="14"><circle cx="8" cy="8" r="6.4" fill="none" stroke="currentColor" stroke-width="1.5"/><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M5 8.2l2 2 4-4.4"/></svg></span>
+      <div class="tl-card">
+        <h3>Idempotency</h3>
+        <p>Re-running the Ansible playbook produces no changes — <code>changed=0</code> on the second run.</p>
+      </div>
+    </li>
+    <li class="tl-step reveal">
+      <span class="tl-node" aria-hidden="true"><svg viewBox="0 0 16 16" width="14" height="14"><path fill="currentColor" d="M8 1.4 14.6 13H1.4z"/><rect x="7.3" y="5.4" width="1.4" height="3.8" fill="#0b0b0d"/><circle cx="8" cy="11.3" r=".95" fill="#0b0b0d"/></svg></span>
+      <div class="tl-card">
+        <h3>Failure Detection</h3>
+        <p>Stopping Nginx flips the HTTP check to <strong>CRITICAL</strong> on the Nagios dashboard within a few minutes.</p>
+      </div>
+    </li>
+    <li class="tl-step reveal">
+      <span class="tl-node" aria-hidden="true"><svg viewBox="0 0 16 16" width="14" height="14"><path fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" d="M13.6 6.2A5.6 5.6 0 0 0 3.4 4.6L2 6.4M2.4 9.8A5.6 5.6 0 0 0 12.6 11.4L14 9.6"/><path fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" d="M13.9 2.6v3.4h-3.4M2.1 13.4V10h3.4"/></svg></span>
+      <div class="tl-card">
+        <h3>Automated Recovery</h3>
+        <p>Re-running the playbook restores Nginx and the HTTP check returns to <strong>OK</strong>.</p>
+      </div>
+    </li>
+    <li class="tl-step reveal">
+      <span class="tl-node" aria-hidden="true"><svg viewBox="0 0 16 16" width="14" height="14"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" d="M1.5 9.5h2.6l1.8-5 2.8 8 1.8-4.5h3.2"/></svg></span>
+      <div class="tl-card">
+        <h3>CPU Load Test</h3>
+        <p>A stress workload pushes CPU Load to <strong>WARNING</strong>, then settles back to OK.</p>
+      </div>
+    </li>
+    <li class="tl-step reveal">
+      <span class="tl-node" aria-hidden="true"><svg viewBox="0 0 16 16" width="14" height="14"><path fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" d="M13.4 6.4A5.4 5.4 0 0 0 4.2 4.4L2.2 6.2M2.6 9.6A5.4 5.4 0 0 0 11.8 11.6l2-1.8"/><path fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" d="M13.7 2.8v3.3h-3.3M2.3 13.2V9.9h3.3"/></svg></span>
+      <div class="tl-card">
+        <h3>Repeatability</h3>
+        <p><code>terraform destroy</code> tears everything down; a fresh <code>apply</code> rebuilds an identical environment.</p>
+      </div>
+    </li>
+  </ol>
+</section>
+
+<!-- ===================== 5. TECH STACK ===================== -->
+<section class="section section--tight" aria-labelledby="stack-title">
+  <div class="section-head reveal">
+    <p class="eyebrow">Built with</p>
+    <h2 id="stack-title">Tech Stack</h2>
+  </div>
+  <ul class="chip-row reveal" aria-label="Technology stack">
+    <li class="chip"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path fill="currentColor" d="M8 1 2 4v4c0 3 2.4 5.7 6 7 3.6-1.3 6-4 6-7V4z"/></svg>Terraform</li>
+    <li class="chip"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="8" cy="8" r="2" fill="currentColor"/></svg>Ansible</li>
+    <li class="chip"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path fill="currentColor" d="M8 1a7 7 0 1 0 0 14A7 7 0 0 0 8 1zm1 10H7V7h2zm0-4H7V5h2z"/></svg>Nagios Core 4</li>
+    <li class="chip"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.6" d="M2 8h12M8 2v12M3.5 3.5l9 9M12.5 3.5l-9 9"/></svg>NRPE</li>
+    <li class="chip"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path fill="currentColor" d="M2 4l6-2 6 2v8l-6 2-6-2z" opacity=".5"/><path fill="none" stroke="currentColor" stroke-width="1.4" d="M2 4l6 2 6-2M8 6v8"/></svg>AWS t3.micro</li>
+    <li class="chip"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><rect x="2" y="4" width="12" height="9" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/><path fill="currentColor" d="M5 7h6v2H5z"/></svg>Nginx</li>
+    <li class="chip"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path fill="currentColor" d="M8 1l2 5h5l-4 3.5L12.5 15 8 11.5 3.5 15 5 9.5 1 6h5z"/></svg>Apache</li>
+    <li class="chip"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><rect x="2" y="3" width="12" height="10" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/><path fill="currentColor" d="M5 6l3 3-3 3M9 12h3"/></svg>Ubuntu 22.04</li>
+  </ul>
+</section>
+
+</main>
+
+<!-- ===================== 6. FOOTER / PROJECT INFO ===================== -->
+<footer class="footer">
+  <div class="footer-inner">
+    <div class="footer-block">
+      <h2 class="footer-title">Project</h2>
+      <p>Automated Cloud Infrastructure Provisioning, Configuration Management, and Monitoring on AWS Using Terraform, Ansible, and Nagios.</p>
+    </div>
+    <div class="footer-grid">
+      <div class="footer-block">
+        <h2 class="footer-title">Submitted by</h2>
+        <p>Raj Gupta<br>Reg. No.: 12313184<br>Roll No.: 61<br>Course: INT-333</p>
+      </div>
+      <div class="footer-block">
+        <h2 class="footer-title">Submitted to</h2>
+        <p>Dr. Alok Misra<br>Lovely Professional University</p>
+      </div>
+      <div class="footer-block">
+        <h2 class="footer-title">Date of submission</h2>
+        <p>30 November 2026</p>
+      </div>
+    </div>
+    <p class="footer-note">TrackAsap DevOps Suite — Deployed with Terraform, Ansible & Puppet on AWS.</p>
+  </div>
+</footer>
+
+<script src="assets/js/server-info.js"></script>
+<script src="assets/js/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,37 @@
+---
+- name: Zero-Downtime Rolling Deploy for TrackAsap API on AWS EC2 (1 GB)
+  hosts: app_servers
+  become: true
+  serial: 1
+  tasks:
+    - name: Pull latest TrackAsap code on {{ repo_branch }}
+      ansible.builtin.git:
+        repo: "{{ repo_url }}"
+        dest: "{{ app_dir }}"
+        version: "{{ repo_branch }}"
+        force: false
+      become_user: "{{ ansible_user | default('ubuntu') }}"
+
+    - name: Install production backend dependencies
+      ansible.builtin.command:
+        cmd: npm ci --omit=dev
+        chdir: "{{ app_dir }}/backend"
+      become_user: "{{ ansible_user | default('ubuntu') }}"
+      changed_when: true
+
+    - name: Reload TrackAsap Express API with zero downtime via PM2
+      ansible.builtin.command:
+        cmd: pm2 reload trackasap-api --update-env
+      become_user: "{{ ansible_user | default('ubuntu') }}"
+      changed_when: true
+
+    - name: Verify TrackAsap deep dependency health via Nginx HTTP proxy
+      ansible.builtin.uri:
+        url: "http://127.0.0.1/api/health/deep"
+        method: GET
+        status_code: 200
+        return_content: true
+      register: health_check
+      retries: 10
+      delay: 3
+      until: health_check.status == 200

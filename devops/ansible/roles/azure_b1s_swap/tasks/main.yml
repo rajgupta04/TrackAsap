@@ -1,0 +1,51 @@
+---
+- name: Install base system packages for Azure 1 GB VM
+  ansible.builtin.apt:
+    name:
+      - git
+      - curl
+      - python3
+      - ufw
+      - ca-certificates
+      - gnupg
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Check if swapfile already exists
+  ansible.builtin.stat:
+    path: /swapfile
+  register: swapfile_stat
+
+- name: Create 2 GB swapfile to prevent OOM on 1 GB Azure B1s VM
+  ansible.builtin.command:
+    cmd: "{{ item }}"
+  loop:
+    - fallocate -l 2G /swapfile
+    - chmod 600 /swapfile
+    - mkswap /swapfile
+    - swapon /swapfile
+  when: not swapfile_stat.stat.exists
+
+- name: Persist swapfile across reboots in /etc/fstab
+  ansible.builtin.lineinfile:
+    path: /etc/fstab
+    line: "/swapfile none swap sw 0 0"
+    state: present
+
+- name: Tune vm.swappiness to 10 for responsive API memory management
+  ansible.builtin.lineinfile:
+    path: /etc/sysctl.conf
+    regexp: '^vm\.swappiness='
+    line: "vm.swappiness=10"
+  notify: Apply sysctl
+
+- name: Configure UFW firewall for Azure VM
+  ansible.builtin.command:
+    cmd: "ufw allow {{ item }}"
+  loop:
+    - "22/tcp"
+    - "80/tcp"
+    - "443/tcp"
+    - "5666/tcp"
+  changed_when: false

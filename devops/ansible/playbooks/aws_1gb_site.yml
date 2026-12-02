@@ -1,0 +1,15 @@
+---
+- name: Provision AWS 1 GB EC2 Swap, Express API (PM2), Nginx Proxy, and NRPE Agent
+  hosts: app_servers
+  become: true
+  roles:
+    - azure_b1s_swap
+    - trackasap_backend
+    - webserver
+    - nrpe
+
+- name: Provision Nagios Core 4 Dashboard (with Apache CGI Fix & TrackAsap Health Probe)
+  hosts: monitoring_servers
+  become: true
+  roles:
+    - nagios

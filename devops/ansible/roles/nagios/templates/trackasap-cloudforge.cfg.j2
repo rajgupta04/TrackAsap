@@ -1,0 +1,53 @@
+define host {
+    use                 linux-server
+    host_name           trackasap-app-01
+    alias               TrackAsap AWS 1GB EC2
+    address             {{ hostvars[groups['app_servers'][0]]['private_ip'] | default('127.0.0.1') }}
+}
+
+define command {
+    command_name        check_nrpe_ta
+    command_line        /usr/lib/nagios/plugins/check_nrpe -H $HOSTADDRESS$ -c $ARG1$
+}
+
+define service {
+    use                 generic-service
+    host_name           trackasap-app-01
+    service_description PING
+    check_command       check_ping!100.0,20%!500.0,60%
+}
+
+define service {
+    use                 generic-service
+    host_name           trackasap-app-01
+    service_description Nginx HTTP Proxy
+    check_command       check_http!-u /nginx-health
+}
+
+define service {
+    use                 generic-service
+    host_name           trackasap-app-01
+    service_description SSH
+    check_command       check_ssh
+}
+
+define service {
+    use                 generic-service
+    host_name           trackasap-app-01
+    service_description Disk Usage
+    check_command       check_nrpe_ta!cf_disk
+}
+
+define service {
+    use                 generic-service
+    host_name           trackasap-app-01
+    service_description CPU Load
+    check_command       check_nrpe_ta!cf_load
+}
+
+define service {
+    use                 generic-service
+    host_name           trackasap-app-01
+    service_description TrackAsap Deep Dependency Health
+    check_command       check_nrpe_ta!trackasap_health
+}

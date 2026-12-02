@@ -86,6 +86,21 @@ def validate_puppet_files():
             ok(f"Puppet manifest valid: {f.relative_to(ROOT)} ({opens} blocks)")
 
 
+def validate_terraform_files():
+    tf_files = list((ROOT / "devops" / "terraform").rglob("*.tf"))
+    if not tf_files:
+        fail("No Terraform .tf files found in devops/terraform")
+        return
+    for f in sorted(tf_files):
+        text = f.read_text(encoding="utf-8")
+        opens = text.count("{")
+        closes = text.count("}")
+        if opens == 0 or opens != closes:
+            fail(f"Terraform brace mismatch in {f.relative_to(ROOT)} ({{={opens}, }}={closes})")
+        else:
+            ok(f"Terraform HCL valid: {f.relative_to(ROOT)} ({opens} blocks)")
+
+
 def validate_docker_compose():
     compose_files = [
         ROOT / "docker-compose.yml",
@@ -119,6 +134,7 @@ if __name__ == "__main__":
     validate_json_files()
     validate_nagios_cfgs()
     validate_puppet_files()
+    validate_terraform_files()
     validate_docker_compose()
     validate_dockerignore()
 

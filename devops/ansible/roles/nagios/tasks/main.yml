@@ -1,0 +1,84 @@
+---
+- name: Install Nagios Core 4, plugins, NRPE client, and Apache utils
+  ansible.builtin.apt:
+    name:
+      - nagios4
+      - monitoring-plugins
+      - nagios-nrpe-plugin
+      - apache2-utils
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Enable Apache CGI module (fixes CGI page download bug in CloudForge)
+  ansible.builtin.command:
+    cmd: a2enmod cgi
+    creates: /etc/apache2/mods-enabled/cgi.load
+  notify: Restart apache
+
+- name: Bind Apache to 127.0.0.1:{{ nagios_port }} so Nginx cleanly owns port 80
+  ansible.builtin.lineinfile:
+    path: /etc/apache2/ports.conf
+    regexp: '^Listen '
+    line: "Listen 127.0.0.1:{{ nagios_port }}"
+  notify: Restart apache
+
+- name: Update Apache default VirtualHost port to {{ nagios_port }}
+  ansible.builtin.replace:
+    path: /etc/apache2/sites-available/000-default.conf
+    regexp: '<VirtualHost \*:80>'
+    replace: "<VirtualHost 127.0.0.1:{{ nagios_port }}>"
+  notify: Restart apache
+
+- name: Create dashboard password file (Digest format, realm Nagios4)
+  ansible.builtin.copy:
+    dest: /etc/nagios4/htdigest.users
+    content: "{{ nagios_admin_user }}:Nagios4:{{ (nagios_admin_user ~ ':Nagios4:' ~ nagios_admin_password) | hash('md5') }}\n"
+    owner: root
+    group: www-data
+    mode: "0640"
+  notify: Restart apache
+
+- name: Allow access in Apache Nagios block (firewall + Nginx handle ingress)
+  ansible.builtin.replace:
+    path: /etc/apache2/conf-available/nagios4-cgi.conf
+    regexp: '^(\s*)#?Require ip\s.*$'
+    replace: '\1Require all granted'
+  notify: Restart apache
+
+- name: Disable open access in login block
+  ansible.builtin.replace:
+    path: /etc/apache2/conf-available/nagios4-cgi.conf
+    regexp: '(AuthType\s+Digest\n)(\s*)Require all\s+granted'
+    replace: '\1\2#Require all granted'
+  notify: Restart apache
+
+- name: Require valid nagiosadmin login for dashboard
+  ansible.builtin.replace:
+    path: /etc/apache2/conf-available/nagios4-cgi.conf
+    regexp: '^(\s*)#Require\s+valid-user\s*$'
+    replace: '\1Require valid-user'
+  notify: Restart apache
+
+- name: Deploy TrackAsap + CloudForge host and service definitions
+  ansible.builtin.template:
+    src: trackasap-cloudforge.cfg.j2
+    dest: /etc/nagios4/conf.d/trackasap.cfg
+    mode: "0644"
+  notify: Restart nagios
+
+- name: Disable default localhost sample host (avoids swap CRITICAL on 1GB VM)
+  ansible.builtin.replace:
+    path: /etc/nagios4/nagios.cfg
+    regexp: '^cfg_file=/etc/nagios4/objects/localhost.cfg'
+    replace: '#cfg_file=/etc/nagios4/objects/localhost.cfg'
+  notify: Restart nagios
+
+- name: Ensure Nagios4 and Apache2 are running and enabled
+  ansible.builtin.service:
+    name: "{{ item }}"
+    state: started
+    enabled: true
+  loop:
+    - nagios4
+    - apache2
