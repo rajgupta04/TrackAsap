@@ -1,0 +1,38 @@
+---
+- name: Install NRPE agent and monitoring plugins
+  ansible.builtin.apt:
+    name:
+      - nagios-nrpe-server
+      - monitoring-plugins-basic
+      - curl
+      - python3
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Deploy custom TrackAsap deep-health Nagios plugin
+  ansible.builtin.copy:
+    src: "{{ app_dir }}/devops/nagios/plugins/check_trackasap_health.sh"
+    dest: /usr/lib/nagios/plugins/check_trackasap_health.sh
+    mode: "0755"
+    remote_src: true
+
+- name: Allow monitoring server private IP (and localhost) to query NRPE
+  ansible.builtin.lineinfile:
+    path: /etc/nagios/nrpe.cfg
+    regexp: '^allowed_hosts='
+    line: "allowed_hosts=127.0.0.1,::1,{{ hostvars[groups['monitoring_servers'][0]]['private_ip'] | default('127.0.0.1') }}"
+  notify: Restart nrpe
+
+- name: Define TrackAsap + CloudForge NRPE commands
+  ansible.builtin.template:
+    src: trackasap.cfg.j2
+    dest: /etc/nagios/nrpe.d/trackasap.cfg
+    mode: "0644"
+  notify: Restart nrpe
+
+- name: Ensure NRPE is running and enabled
+  ansible.builtin.service:
+    name: nagios-nrpe-server
+    state: started
+    enabled: true

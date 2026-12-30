@@ -1,0 +1,102 @@
+---
+- name: Install Nginx web server and reverse proxy
+  ansible.builtin.apt:
+    name: nginx
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Create TrackAsap status web root
+  ansible.builtin.file:
+    path: "{{ web_root }}"
+    state: directory
+    owner: www-data
+    group: www-data
+    mode: "0755"
+
+- name: Copy CloudForge-style DevOps status showcase assets
+  ansible.builtin.copy:
+    src: site/
+    dest: "{{ web_root }}/"
+    owner: www-data
+    group: www-data
+    mode: preserve
+
+- name: Deploy server-info.js from Jinja2 template
+  ansible.builtin.template:
+    src: server-info.js.j2
+    dest: "{{ web_root }}/assets/js/server-info.js"
+    owner: www-data
+    group: www-data
+    mode: "0644"
+
+- name: Install Nginx reverse proxy config for TrackAsap API, Status UI, and Nagios
+  ansible.builtin.copy:
+    dest: /etc/nginx/sites-available/trackasap
+    content: |
+      server {
+          listen 80 default_server;
+          server_name _;
+
+          gzip on;
+          gzip_types text/plain text/css application/json application/javascript text/xml application/xml text/javascript image/svg+xml;
+
+          root {{ web_root }};
+          index index.html;
+
+          location = /nginx-health {
+              access_log off;
+              add_header Content-Type text/plain;
+              return 200 "ok\n";
+          }
+
+          location /api/ {
+              proxy_pass http://127.0.0.1:{{ backend_port }};
+              proxy_http_version 1.1;
+              proxy_set_header Upgrade $http_upgrade;
+              proxy_set_header Connection "upgrade";
+              proxy_set_header Host $host;
+              proxy_set_header X-Real-IP $remote_addr;
+              proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+              proxy_set_header X-Forwarded-Proto $scheme;
+          }
+
+          location /metrics {
+              allow 127.0.0.1;
+              allow 172.31.0.0/16;
+              deny all;
+              proxy_pass http://127.0.0.1:{{ backend_port }}/metrics;
+          }
+
+          location ^~ /nagios4 {
+              proxy_pass http://127.0.0.1:{{ nagios_port }};
+              proxy_set_header Host $host;
+              proxy_set_header X-Real-IP $remote_addr;
+              proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+          }
+
+          location / {
+              try_files $uri $uri/ /index.html;
+          }
+      }
+    mode: "0644"
+  notify: Reload nginx
+
+- name: Enable trackasap Nginx site
+  ansible.builtin.file:
+    src: /etc/nginx/sites-available/trackasap
+    dest: /etc/nginx/sites-enabled/trackasap
+    state: link
+  notify: Reload nginx
+
+- name: Disable default Nginx site
+  ansible.builtin.file:
+    path: /etc/nginx/sites-enabled/default
+    state: absent
+  notify: Reload nginx
+
+- name: Ensure Nginx is running and enabled
+  ansible.builtin.service:
+    name: nginx
+    state: started
+    enabled: true

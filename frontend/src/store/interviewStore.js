@@ -1,6 +1,19 @@
 import { create } from 'zustand';
 import { interviewService } from '../services/interviewService';
 
+function interviewError(err, fallback) {
+  if (err.response?.data?.message) return err.response.data.message;
+  if (err.code === 'ERR_NETWORK') {
+    return import.meta.env.DEV
+      ? 'Cannot reach the interview API. Check that the backend is running with npm run dev in the backend folder.'
+      : 'Cannot reach the interview service. Check your connection and try again.';
+  }
+  if (err.code === 'ECONNABORTED' || err.code === 'ETIMEDOUT') {
+    return 'The interview service took too long to respond. Check recent rounds before retrying.';
+  }
+  return fallback;
+}
+
 export const useInterviewStore = create((set, get) => ({
   sessions: [],
   totalSessions: 0,
@@ -20,6 +33,7 @@ export const useInterviewStore = create((set, get) => ({
   activeSection: 'intro',
   isLoading: false,
   error: null,
+  historyError: null,
 
   fetchUserContext: async () => {
     try {
@@ -33,23 +47,20 @@ export const useInterviewStore = create((set, get) => ({
   },
 
   fetchSessions: async (page = 1, limit = 10) => {
-    set({ isLoading: true, error: null });
+    set({ isLoading: true, error: null, historyError: null });
     try {
       const data = await interviewService.listSessions(page, limit);
-      if (data.success) {
-        set({
-          sessions: data.sessions,
-          totalSessions: data.total,
-          currentPage: data.page,
-          totalPages: data.pages,
-          isLoading: false,
-        });
-      }
-    } catch (err) {
+      if (!data.success) throw new Error('History unavailable');
       set({
-        error: err.response?.data?.message || 'Failed to load interview history',
+        sessions: data.sessions,
+        totalSessions: data.total,
+        currentPage: data.page,
+        totalPages: data.pages,
         isLoading: false,
       });
+    } catch (err) {
+      const message = interviewError(err, 'Failed to load interview history');
+      set({ error: message, historyError: message, isLoading: false });
     }
   },
 
@@ -69,7 +80,7 @@ export const useInterviewStore = create((set, get) => ({
       }
       throw new Error(data.message || 'Creation failed');
     } catch (err) {
-      const message = err.response?.data?.message || err.message || 'Failed to create session';
+      const message = interviewError(err, err.message || 'Failed to create session');
       set({ error: message, isLoading: false });
       return { success: false, error: message };
     }
@@ -85,7 +96,7 @@ export const useInterviewStore = create((set, get) => ({
           transcript: data.session.transcript || [],
           isLoading: false,
         });
-        return { success: true, session: data.session };
+        return { success: true, session: data.session, serverTime: data.serverTime };
       }
       throw new Error('Session not found');
     } catch (err) {

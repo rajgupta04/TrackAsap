@@ -105,7 +105,7 @@ function App() {
       trackPageView(location.pathname);
       // Guarantee any live speech synthesis immediately halts when navigating to any other page
       if (!location.pathname.startsWith('/interview/room')) {
-        flushSpeechQueue();
+        return flushSpeechQueue();
       }
     }
   }, [location.pathname]);

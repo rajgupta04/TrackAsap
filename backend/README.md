@@ -1,5 +1,26 @@
 # TrackAsap Backend
 
+## Local development
+
+Run `npm run dev` from `backend`. This loads the optional, git-ignored
+`.env.development.local` before `.env`. Existing shell variables take precedence.
+For a separate local database, start MongoDB and use these overrides with a
+unique local `JWT_SECRET`.
+
+```dotenv
+NODE_ENV=development
+API_BIND_HOST=127.0.0.1
+PORT=5000
+MONGODB_URI=mongodb://127.0.0.1:27017/trackasap
+REDIS_URI=
+FRONTEND_URL=http://localhost:3000
+BACKEND_URL=http://localhost:5000
+```
+
+Check `http://localhost:5000/api/health` and sign in with a local account.
+Cloud accounts and interview history are separate. `npm start` skips the
+development overrides.
+
 ## API Routes
 
 ### Authentication

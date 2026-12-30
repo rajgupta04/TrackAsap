@@ -1,0 +1,68 @@
+---
+- name: Download NodeSource Node.js 20 APT setup script
+  ansible.builtin.get_url:
+    url: https://deb.nodesource.com/setup_20.x
+    dest: /tmp/nodesource_setup.sh
+    mode: "0755"
+
+- name: Configure Node.js 20 APT repository
+  ansible.builtin.command:
+    cmd: bash /tmp/nodesource_setup.sh
+    creates: /etc/apt/sources.list.d/nodesource.list
+
+- name: Install Node.js 20 LTS
+  ansible.builtin.apt:
+    name: nodejs
+    state: present
+    update_cache: true
+
+- name: Install PM2 process manager globally
+  ansible.builtin.command:
+    cmd: npm install -g pm2
+    creates: /usr/bin/pm2
+
+- name: Ensure TrackAsap repository directory exists
+  ansible.builtin.file:
+    path: "{{ app_dir }}"
+    state: directory
+    owner: "{{ ansible_user | default('ubuntu') }}"
+    mode: "0755"
+
+- name: Clone or update TrackAsap repository
+  ansible.builtin.git:
+    repo: "{{ repo_url }}"
+    dest: "{{ app_dir }}"
+    version: "{{ repo_branch }}"
+    update: true
+  become_user: "{{ ansible_user | default('ubuntu') }}"
+
+- name: Install production backend npm dependencies (low-memory safe)
+  ansible.builtin.command:
+    cmd: npm ci --omit=dev
+    chdir: "{{ app_dir }}/backend"
+  become_user: "{{ ansible_user | default('ubuntu') }}"
+  changed_when: true
+
+- name: Render backend .env when managed via Ansible Vault
+  ansible.builtin.template:
+    src: backend.env.j2
+    dest: "{{ app_dir }}/backend/.env"
+    owner: "{{ ansible_user | default('ubuntu') }}"
+    mode: "0600"
+  when: vault_manage_env | default(false)
+
+- name: Start or reload TrackAsap Express API with PM2 (512MB heap cap for 1GB EC2)
+  ansible.builtin.shell: |
+    pm2 describe trackasap-api >/dev/null 2>&1 \
+      && pm2 reload trackasap-api --update-env \
+      || NODE_OPTIONS="--max-old-space-size=512" pm2 start src/server.js --name trackasap-api --time
+    pm2 save
+  args:
+    chdir: "{{ app_dir }}/backend"
+  become_user: "{{ ansible_user | default('ubuntu') }}"
+  changed_when: true
+
+- name: Enable PM2 systemd startup across EC2 reboots
+  ansible.builtin.command:
+    cmd: "env PATH=$PATH:/usr/bin pm2 startup systemd -u {{ ansible_user | default('ubuntu') }} --hp /home/{{ ansible_user | default('ubuntu') }}"
+  changed_when: false

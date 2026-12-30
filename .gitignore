@@ -49,3 +49,14 @@ learntesting.md
 azure/
 contextforAi/
 
+
+# Learn Module (Private Knowledge Base)
+learn/
+
+# Terraform state & local provider cache
+**/.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+!*.tfvars.example
+devops/ansible/inventory/hosts.generated.ini

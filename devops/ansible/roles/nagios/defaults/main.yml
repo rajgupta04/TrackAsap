@@ -1,0 +1,4 @@
+---
+nagios_admin_user: nagiosadmin
+# Override via: -e "nagios_admin_password=YourStrongPassword" or Ansible Vault
+nagios_admin_password: "{{ vault_nagios_admin_password | default('trackasap_nagios') }}"

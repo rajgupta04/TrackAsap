@@ -25,8 +25,8 @@ export const stopAllSpeech = () => {
 export const flushSpeechQueue = () => {
   stopAllSpeech();
   if (typeof window !== 'undefined') {
-    window.setTimeout(stopAllSpeech, 50);
-    window.setTimeout(stopAllSpeech, 150);
-    window.setTimeout(stopAllSpeech, 300);
+    // The next route may already be speaking by the time a retry fires.
+    const timers = [50, 150, 300].map(delay => window.setTimeout(stopAllSpeech, delay));
+    return () => timers.forEach(timer => window.clearTimeout(timer));
   }
 };

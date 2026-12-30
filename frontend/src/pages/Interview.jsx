@@ -28,6 +28,7 @@ import {
 } from 'lucide-react';
 import { useInterviewStore } from '../store/interviewStore';
 import { useAuthStore } from '../store/authStore';
+import { interviewProfiles, levelDescriptions } from '../utils/interviewPanelists';
 import { interviewService } from '../services/interviewService';
 import ConfirmModal from '../components/interview/ConfirmModal';
 import toast from 'react-hot-toast';
@@ -36,93 +37,38 @@ const MODES = [
   {
     id: 'general_sde',
     title: 'General SDE Round',
-    badge: 'Popular',
     icon: Bot,
     color: 'from-emerald-500/20 to-green-500/10 border-emerald-500/30 text-emerald-400',
-    description: 'Comprehensive software engineering interview: CS core, algorithms, design trade-offs, and HR fit.',
   },
   {
     id: 'resume_interview',
     title: 'Resume & Projects Deep Dive',
-    badge: 'High Impact',
     icon: FileText,
     color: 'from-blue-500/20 to-cyan-500/10 border-blue-500/30 text-blue-400',
-    description: 'Drills deep into your actual projects, backend architectures, technical claims, and production trade-offs.',
   },
   {
     id: 'backend_interview',
     title: 'Backend Engineering',
-    badge: 'Technical',
     icon: Database,
     color: 'from-purple-500/20 to-pink-500/10 border-purple-500/30 text-purple-400',
-    description: 'Node.js, SQL vs NoSQL, Redis caching, queues, microservices, and API security mechanisms.',
   },
   {
     id: 'system_design',
     title: 'System Design & Scalability',
-    badge: 'Architecture',
     icon: Layers,
     color: 'from-amber-500/20 to-orange-500/10 border-amber-500/30 text-amber-400',
-    description: 'Design distributed architectures, scale databases, handle bottlenecks, and balance CAP trade-offs.',
   },
   {
     id: 'dsa_interview',
     title: 'Verbal DSA & Complexity',
-    badge: 'Core',
     icon: BrainCircuit,
     color: 'from-rose-500/20 to-red-500/10 border-rose-500/30 text-rose-400',
-    description: 'Explain algorithmic intuition verbally, analyze Big-O time and space complexity, and walk through edge cases.',
   },
   {
     id: 'jd_interview',
     title: 'Target Job Description',
-    badge: 'Custom',
     icon: Briefcase,
     color: 'from-teal-500/20 to-emerald-500/10 border-teal-500/30 text-teal-400',
-    description: 'Paste any job posting or requirement sheet; the interviewer calibrates questions to the exact JD.',
-  },
-];
-
-const INTERVIEWER_OPTIONS = [
-  {
-    id: 'alex',
-    title: 'Alex Rivera (1:1)',
-    format: 'Single Interviewer',
-    badge: 'Natural Male',
-    role: 'Lead Systems Architect',
-    emoji: '⚡',
-    color: 'from-cyan-500/20 to-blue-500/10 border-cyan-500/30 text-cyan-400',
-    description: 'Direct 1-on-1 interview with Alex using high-fidelity natural male voice. Focuses on architecture, clean code, and design.',
-  },
-  {
-    id: 'bella',
-    title: 'Dr. Bella Chen (1:1)',
-    format: 'Single Interviewer',
-    badge: 'Natural Female',
-    role: 'Staff Algorithms Lead',
-    emoji: '🧠',
-    color: 'from-pink-500/20 to-purple-500/10 border-pink-500/30 text-pink-400',
-    description: 'Direct 1-on-1 interview with Dr. Bella using high-fidelity natural female voice. Focuses on algorithms and optimization.',
-  },
-  {
-    id: 'multi_panel',
-    title: 'Multi-Panel Board',
-    format: '2-Person Technical Board',
-    badge: 'Dynamic Team',
-    role: 'Alex & Dr. Bella Alternating',
-    emoji: '🤼',
-    color: 'from-emerald-500/20 to-teal-500/10 border-emerald-500/30 text-emerald-400',
-    description: 'Simulates a real FAANG board loop: Alex and Dr. Bella take turns questioning you across rounds with natural voices.',
-  },
-  {
-    id: 'random',
-    title: 'Random Interviewer',
-    format: 'Surprise Setup',
-    badge: 'Surprise Me',
-    role: 'Alex or Dr. Bella Assigned',
-    emoji: '🎲',
-    color: 'from-amber-500/20 to-orange-500/10 border-amber-500/30 text-amber-400',
-    description: 'Randomly assigns either Alex (Natural Male) or Dr. Bella (Natural Female) when the room begins.',
   },
 ];
 
@@ -133,6 +79,7 @@ const Interview = () => {
     sessions,
     totalSessions,
     isLoading,
+    historyError,
     fetchSessions,
     fetchUserContext,
     userContext,
@@ -156,13 +103,7 @@ const Interview = () => {
   const [isStarting, setIsStarting] = useState(false);
   const [sessionToDelete, setSessionToDelete] = useState(null);
   const [isDeleting, setIsDeleting] = useState(false);
-  const [interviewerPersona, setInterviewerPersona] = useState(() => {
-    return localStorage.getItem('trackasap_interview_persona') || 'alex';
-  });
-
-  const currentInterviewerOption =
-    INTERVIEWER_OPTIONS.find((opt) => opt.id === interviewerPersona) ||
-    INTERVIEWER_OPTIONS[0];
+  const profile = interviewProfiles[selectedMode];
 
   useEffect(() => {
     fetchSessions(1, 6);
@@ -206,7 +147,6 @@ const Interview = () => {
   const handleStartInterview = async () => {
     setIsStarting(true);
     try {
-      localStorage.setItem('trackasap_interview_persona', interviewerPersona);
       const res = await createSession({
         mode: selectedMode,
         targetRole,
@@ -215,13 +155,8 @@ const Interview = () => {
         durationMinutes,
         resumeText,
         jobDescription,
-        interviewerPersona,
-        interviewerMode:
-          interviewerPersona === 'multi_panel'
-            ? 'multi_panel'
-            : interviewerPersona === 'random'
-            ? 'random'
-            : 'single',
+        interviewerPersona: 'bunny',
+        interviewerMode: 'single',
       });
 
       if (res.success && res.session?._id) {
@@ -335,12 +270,12 @@ const Interview = () => {
                             : 'bg-white/5 text-dark-400 border-white/10'
                         }`}
                       >
-                        {mode.badge}
+                        {interviewProfiles[mode.id].role}
                       </span>
                     </div>
                     <h3 className="font-semibold text-white text-sm mb-1">{mode.title}</h3>
                     <p className="text-xs text-dark-400 line-clamp-2 leading-relaxed">
-                      {mode.description}
+                      {interviewProfiles[mode.id].style}
                     </p>
                   </motion.div>
                 );
@@ -394,6 +329,7 @@ const Interview = () => {
                     <button
                       key={diff}
                       type="button"
+                      aria-pressed={difficulty === diff}
                       onClick={() => setDifficulty(diff)}
                       className={`py-2 rounded-xl text-xs font-semibold uppercase tracking-wider border transition-all ${
                         difficulty === diff
@@ -405,6 +341,7 @@ const Interview = () => {
                     </button>
                   ))}
                 </div>
+                <p className="mt-2 text-xs text-dark-300">{levelDescriptions[difficulty]}</p>
               </div>
 
               <div>
@@ -629,67 +566,16 @@ const Interview = () => {
             </div>
           </div>
 
-          {/* Section: Interviewer Setup (1:1 vs Multi-Panel Board) */}
-          <div className="space-y-4">
-            <div className="flex items-center justify-between">
-              <h2 className="text-lg font-bold text-white flex items-center gap-2">
-                <Users className="w-5 h-5 text-neon-green" />
-                3. Choose Interviewer Setup
-              </h2>
-              <span className="text-xs text-neon-green/90 font-medium px-2.5 py-0.5 rounded-full bg-neon-green/10 border border-neon-green/20">
-                ✨ High-Fidelity Natural Voices
-              </span>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-              {INTERVIEWER_OPTIONS.map((opt) => {
-                const isSelected = interviewerPersona === opt.id;
-                return (
-                  <motion.div
-                    key={opt.id}
-                    whileHover={{ scale: 1.01 }}
-                    whileTap={{ scale: 0.99 }}
-                    onClick={() => {
-                      setInterviewerPersona(opt.id);
-                      localStorage.setItem('trackasap_interview_persona', opt.id);
-                      toast.success(`Interviewer format set to: ${opt.title}`);
-                    }}
-                    className={`cursor-pointer rounded-xl p-4 border transition-all relative overflow-hidden ${
-                      isSelected
-                        ? 'bg-dark-900 border-neon-green shadow-lg shadow-neon-green/10 ring-1 ring-neon-green/40'
-                        : 'bg-dark-900/50 border-white/10 hover:border-white/20 hover:bg-dark-900/80'
-                    }`}
-                  >
-                    <div className="flex items-start justify-between mb-2">
-                      <div className="flex items-center gap-2.5">
-                        <span className="text-2xl">{opt.emoji}</span>
-                        <div>
-                          <h3 className="font-bold text-white text-sm leading-tight flex items-center gap-1.5">
-                            {opt.title}
-                          </h3>
-                          <span className="text-[11px] text-dark-400 block font-mono">
-                            {opt.role}
-                          </span>
-                        </div>
-                      </div>
-                      <span
-                        className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
-                          isSelected
-                            ? 'bg-neon-green/20 text-neon-green border-neon-green/40'
-                            : 'bg-white/5 text-dark-400 border-white/10'
-                        }`}
-                      >
-                        {opt.badge}
-                      </span>
-                    </div>
-                    <p className="text-xs text-dark-400 line-clamp-2 leading-relaxed mt-1">
-                      {opt.description}
-                    </p>
-                  </motion.div>
-                );
-              })}
-            </div>
-          </div>
+          <section className="rounded-2xl border border-neon-green/25 bg-neon-green/5 p-5 space-y-3">
+            <h2 className="text-lg font-semibold text-white flex items-center gap-2">
+              <Users className="w-5 h-5 text-neon-green" /> 3. Meet Bunny, your {profile.role}
+            </h2>
+            <p className="text-sm text-dark-200">{profile.style}</p>
+            <p className="text-xs leading-relaxed text-dark-300">
+              The first two minutes are for introductions. Tell Bunny about yourself, what you like working on
+              and what you want to practise. This part is ungraded and included in your {durationMinutes}-minute session.
+            </p>
+          </section>
         </div>
 
         {/* Right Col: Readiness & Launch Action */}
@@ -702,8 +588,7 @@ const Interview = () => {
                 Ready to Practice?
               </h3>
               <p className="text-xs text-dark-300 leading-relaxed">
-                Connect your microphone and speak naturally. The AI will start the round by greeting you and
-                introducing the interview context.
+                Start with a two-minute conversation, then practise at your selected level. Speak or type your answers.
               </p>
             </div>
 
@@ -712,20 +597,20 @@ const Interview = () => {
               <div className="flex items-center justify-between text-dark-300">
                 <span className="text-[11px] uppercase tracking-wider font-semibold text-dark-400">Interviewer</span>
                 <span className="text-white font-bold flex items-center gap-1.5">
-                  <span>{currentInterviewerOption.emoji}</span>
-                  <span>{currentInterviewerOption.title}</span>
+                  <span>🐰</span>
+                  <span>Bunny</span>
                 </span>
               </div>
               <div className="flex items-center justify-between text-dark-300">
-                <span className="text-[11px] uppercase tracking-wider font-semibold text-dark-400">Voice Quality</span>
+                <span className="text-[11px] uppercase tracking-wider font-semibold text-dark-400">Interviewer role</span>
                 <span className="text-neon-green font-semibold flex items-center gap-1">
                   <Volume2 className="w-3.5 h-3.5 text-neon-green" />
-                  Natural Human
+                  {profile.role}
                 </span>
               </div>
               <div className="flex items-center justify-between text-dark-300">
-                <span className="text-[11px] uppercase tracking-wider font-semibold text-dark-400">Setup Mode</span>
-                <span className="text-white font-medium">{currentInterviewerOption.badge}</span>
+                <span className="text-[11px] uppercase tracking-wider font-semibold text-dark-400">Level</span>
+                <span className="text-white font-medium capitalize">{difficulty}</span>
               </div>
             </div>
 
@@ -737,11 +622,11 @@ const Interview = () => {
               </div>
               <div className="flex items-center gap-2 text-white font-medium">
                 <CheckCircle2 className="w-4 h-4 text-neon-green shrink-0" />
-                Barge-in enabled: interrupt AI anytime
+                Hold to talk to interrupt Bunny
               </div>
               <div className="flex items-center gap-2 text-white font-medium">
                 <CheckCircle2 className="w-4 h-4 text-neon-green shrink-0" />
-                Automated rubric report upon completion
+                Feedback on your interview answers
               </div>
             </div>
 
@@ -775,7 +660,17 @@ const Interview = () => {
               <span className="text-xs text-dark-400">{sessions.length} sessions</span>
             </div>
 
-            {sessions.length === 0 ? (
+            {historyError ? (
+              <div role="alert" className="space-y-3 rounded-xl border border-amber-400/30 bg-amber-400/5 p-4 text-sm text-amber-200">
+                <p className="flex gap-2"><AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />{historyError}</p>
+                <button type="button" className="font-semibold underline underline-offset-4" onClick={() => {
+                  fetchSessions(1, 6);
+                  fetchUserContext();
+                }}>Retry connection</button>
+              </div>
+            ) : isLoading && sessions.length === 0 ? (
+              <p className="py-6 text-center text-xs text-dark-400">Loading recent interviews…</p>
+            ) : sessions.length === 0 ? (
               <div className="text-center py-6 text-xs text-dark-400">
                 No past sessions yet. Start your first mock interview above!
               </div>
