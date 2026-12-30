@@ -2,18 +2,16 @@ import { forwardRef, memo, useCallback, useImperativeHandle, useLayoutEffect, us
 import { LocateFixed } from 'lucide-react';
 import WorldNode from './WorldNode';
 
+// Draw from the widest stroke inward so the two curbs follow every bend.
+const roadLayers = ['deck', 'rim', 'curb', 'stripes', 'pulse', 'shoulder', 'paint', 'asphalt', 'divider'];
+
 const Trail = memo(function Trail({ stages, current, onSelect }) {
   return stages.map((stage, index) => (
     <div className="world-zone" key={stage.world.id}>
       {index < stages.length - 1 && (
-        <svg className="world-path" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-          <path d="M25 0 C25 77 75 23 75 100" vectorEffect="non-scaling-stroke" className="road-glow" />
-          <path d="M25 0 C25 77 75 23 75 100" vectorEffect="non-scaling-stroke" className="road-surface" />
-          <path d="M25 0 C25 77 75 23 75 100" vectorEffect="non-scaling-stroke" className="road-edge" />
-          <path d="M25 0 C25 77 75 23 75 100" vectorEffect="non-scaling-stroke"
-            className={'road-lane ' + (stage.cleared ? 'lit' : '')} />
-          <path d="M25 0 C25 77 75 23 75 100" vectorEffect="non-scaling-stroke"
-            className={'road-flow ' + (stage.cleared ? 'lit' : '')} />
+        <svg className="world-path" data-cleared={stage.cleared}
+          viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+          {roadLayers.map(layer => <path key={layer} className={'road-' + layer} d="M25 0 C25 77 75 23 75 100" />)}
         </svg>
       )}
       <WorldNode stage={stage} previous={stages[index - 1]?.world} current={current === stage} onSelect={onSelect} />

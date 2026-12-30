@@ -147,41 +147,45 @@
   pointer-events: none;
 }
 .world-zone:nth-child(even) .world-path { transform: scaleX(-1); }
-.world-path path { fill: none; stroke-linecap: round; vector-effect: non-scaling-stroke; }
-.world-path .road-glow {
-  stroke: #8e63ff;
-  stroke-width: 31px;
-  opacity: .4;
-  filter: drop-shadow(0 0 12px #6b5cff) drop-shadow(0 0 22px #16d9ff55);
+.world-path {
+  --width: clamp(26px, 4.6cqw, 42px);
+  --curb: #18a8ce;
+  --light: #80faff;
+  --halo: #24dafa52;
+  content-visibility: auto;
 }
-.world-path .road-surface {
-  stroke: #19243b;
-  stroke-width: 25px;
-  filter: drop-shadow(0 4px 6px #020817aa);
+.world-path[data-cleared=true] {
+  --curb: #f08b28;
+  --light: #ffe783;
+  --halo: #ffb33266;
 }
-.world-path .road-edge { stroke: #52ddff; stroke-width: 2px; opacity: .95; }
-.world-path .road-lane {
-  stroke: #ffffff82;
-  stroke-width: 2px;
-  stroke-dasharray: 1 8;
-  opacity: .9;
+.world-path path { fill: none; vector-effect: non-scaling-stroke; }
+.world-path .road-deck {
+  stroke: #071122;
+  stroke-width: calc(var(--width) + 16px);
+  transform: translateY(1.4%);
 }
-.world-path .road-lane.lit { stroke: #fff2a8; filter: drop-shadow(0 0 3px #ffe46a); }
-.world-path .road-flow {
-  stroke: #67f7ff;
-  stroke-width: 4px;
-  stroke-dasharray: 2 25;
-  filter: drop-shadow(0 0 5px #38eaff);
-  animation: pipe-data-flow 2.1s linear infinite;
+.world-path .road-rim { stroke: var(--halo); stroke-width: calc(var(--width) + 20px); }
+.world-path .road-curb { stroke: var(--curb); stroke-width: calc(var(--width) + 12px); }
+.world-path .road-stripes {
+  stroke: #e0f2fa;
+  stroke-width: calc(var(--width) + 12px);
+  stroke-dasharray: 13 13;
 }
-.world-path .road-flow.lit {
-  stroke: #ffcf6e;
-  stroke-width: 5px;
-  stroke-dasharray: 3 18;
-  filter: drop-shadow(0 0 7px #ffb52f);
-  animation-duration: 1.25s;
+.world-path .road-pulse {
+  stroke: var(--light);
+  stroke-width: calc(var(--width) + 16px);
+  stroke-dasharray: 26 156;
+  animation: road-pulse 2.6s linear infinite;
 }
-@keyframes pipe-data-flow { to { stroke-dashoffset: -54; } }.world-node {
+.world-path[data-cleared=true] .road-pulse { animation-duration: 1.8s; }
+@keyframes road-pulse { to { stroke-dashoffset: -182px; } }
+.world-path .road-shoulder { stroke: #222d40; stroke-width: calc(var(--width) + 5px); }
+.world-path .road-paint { stroke: #c6d2df; stroke-width: var(--width); }
+.world-path .road-asphalt { stroke: #414e64; stroke-width: calc(var(--width) - 3px); }
+.world-path .road-divider { stroke: #ffdb66; stroke-width: 2.5px; stroke-dasharray: 14 10; }
+.world-path[data-cleared=true] .road-divider { stroke: #fff1a1; }
+.world-node {
   position: relative;
   display: flex;
   width: 100%;
@@ -289,7 +293,7 @@
 }
 .open .world-seal { color: #0c3628; background: var(--mint); align-self: end; bottom: 9%; }
 .locked .world-art::before { display: none; }
-.locked img { opacity: .68; filter: saturate(.55); }
+.locked img { filter: saturate(.55) brightness(.78); }
 .locked .world-number, .world-requirement { color: #b4cae5; }
 .world-requirement { display: block; font-size: 14px; }
 .locked strong { color: #deecff; }
