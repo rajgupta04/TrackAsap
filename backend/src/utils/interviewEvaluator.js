@@ -1,3 +1,6 @@
+import { levels, profileFor } from './interviewPlan.js';
+import { getGroqModel } from '../config/groq.js';
+
 /**
  * interviewEvaluator.js
  * Analyzes interview transcripts, computes objective speech metrics,
@@ -10,7 +13,7 @@ const FILLER_PATTERNS = /\b(um|uh|er|ah|like|basically|actually|you know|sort of
 /**
  * Computes defensible speech & delivery signals from user transcript turns
  */
-export const computeVoiceMetrics = (transcript = []) => {
+export const computeVoiceMetrics = (transcript = [], captured = {}) => {
   let userTurns = 0;
   let totalWords = 0;
   let fillerCount = 0;
@@ -30,7 +33,7 @@ export const computeVoiceMetrics = (transcript = []) => {
   }
 
   // Heuristic speaking pace ~140 WPM => ~2.33 words/sec
-  const totalSpeakingTimeSec = totalWords > 0 ? Math.max(1, Math.round(totalWords / 2.33)) : 0;
+  const totalSpeakingTimeSec = Number.isFinite(captured?.speakingDurationMs) && captured.speakingDurationMs > 0 ? captured.speakingDurationMs / 1000 : totalWords > 0 ? Math.max(1, Math.round(totalWords / 2.33)) : 0;
   const wpm = totalSpeakingTimeSec > 0 ? Math.round((totalWords / (totalSpeakingTimeSec / 60))) : 0;
 
   return {
@@ -38,8 +41,9 @@ export const computeVoiceMetrics = (transcript = []) => {
     totalWords,
     wpm,
     pauseCount: Math.max(0, userTurns - 1),
-    fillerWordCount: fillerCount,
-    interruptionsCount: 0,
+    fillerWordCount: Number.isInteger(captured?.fillerWordCount) && captured.fillerWordCount >= 0 ? captured.fillerWordCount : fillerCount,
+    interruptionsCount: Math.max(0, Number.isInteger(captured?.interruptionsCount) ? captured.interruptionsCount : 0),
+    turnLatencyMs: Number.isFinite(captured?.turnLatencyMs) ? Math.max(0,captured.turnLatencyMs) : 0,
     userTurns,
   };
 };
@@ -51,7 +55,7 @@ const callGroqEvaluation = async (prompt, systemPrompt) => {
   const apiKey = process.env.GROQ_API_KEY;
   if (!apiKey) throw new Error('GROQ_API_KEY is not configured');
 
-  const model = process.env.GROQ_LLM_MODEL || 'qwen/qwen3.8-27b';
+  const model = getGroqModel();
 
   const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
     method: 'POST',
@@ -125,14 +129,18 @@ const callGeminiEvaluation = async (prompt, systemPrompt) => {
 /**
  * Evaluates an interview session with premature abortion guard & LLM grading
  */
-export const generateInterviewEvaluation = async (session, clientTranscript = null) => {
+export const generateInterviewEvaluation = async (session, clientTranscript = null, captured) => {
   // Use latest client transcript if provided and more up-to-date
   const activeTranscript =
     Array.isArray(clientTranscript) && clientTranscript.length >= (session.transcript?.length || 0)
       ? clientTranscript
       : session.transcript || [];
 
-  const metrics = computeVoiceMetrics(activeTranscript);
+  const boundary = activeTranscript.findIndex(turn => turn.speaker === 'ai' && turn.section === 'technical');
+  const graded = session.introEndsAt
+    ? (boundary === -1 ? [] : activeTranscript.slice(boundary))
+    : activeTranscript;
+  const metrics = computeVoiceMetrics(graded, captured);
 
   // 1. GUARD: Check for premature / incomplete session
   // If candidate spoke fewer than 2 turns or under 20 words (e.g. only "hey can you hear me")
@@ -140,7 +148,7 @@ export const generateInterviewEvaluation = async (session, clientTranscript = nu
     return {
       overallScore: 0,
       incomplete: true,
-      reason: 'Session ended prematurely before technical questioning began.',
+      reason: 'There were too few interview answers to score. Introductions are ungraded.',
       categories: {
         technicalKnowledge: 0,
         problemSolving: 0,
@@ -150,10 +158,10 @@ export const generateInterviewEvaluation = async (session, clientTranscript = nu
         confidence: 0,
       },
       strengths: [
-        'Microphone and audio connection were initialized successfully.',
+        'You started a practice session.',
       ],
       weaknesses: [
-        'Session concluded before technical or architectural discussion could take place.',
+        'There was too little interview material to assess.',
       ],
       incorrectAnswers: [],
       areasToRevise: [
@@ -161,19 +169,20 @@ export const generateInterviewEvaluation = async (session, clientTranscript = nu
       ],
       recommendedNextInterview: session.mode || 'general_sde',
       detailedFeedback:
-        'This interview session was concluded prematurely after only an initial greeting or audio test. Because no technical responses were provided by the candidate, competencies could not be evaluated.',
+        'The two-minute introduction is for getting acquainted. Answer at least two interview questions with 20 words in total to receive feedback.',
       voiceMetrics: {
         totalSpeakingTimeSec: metrics.totalSpeakingTimeSec,
         wpm: metrics.wpm,
         pauseCount: metrics.pauseCount,
         fillerWordCount: metrics.fillerWordCount,
-        interruptionsCount: 0,
+        interruptionsCount: metrics.interruptionsCount,
+      turnLatencyMs: metrics.turnLatencyMs,
       },
     };
   }
 
   // 2. SUBSTANTIVE SESSION: Format transcript for LLM review
-  const formattedTranscript = activeTranscript
+  const formattedTranscript = graded
     .map((t) => {
       const speaker = t.speaker === 'ai' ? 'Interviewer' : 'Candidate';
       return `${speaker}: ${t.text}`;
@@ -181,7 +190,8 @@ export const generateInterviewEvaluation = async (session, clientTranscript = nu
     .join('\n');
 
   const systemPrompt =
-    'You are an expert Technical Interview Auditor and Hiring Bar Raiser. ' +
+    'Evaluate as a ' + profileFor(session).role + ' at the selected difficulty. ' +
+    levels[session.difficulty || 'medium'] + ' Do not penalize candidates for concepts above their level. ' +
     'Your duty is to analyze real technical interview transcripts with uncompromising accuracy, ' +
     'honest scoring based strictly on what the candidate actually said, and zero generic platitudes. ' +
     'Always output valid, well-formed JSON matching the specified schema.';
@@ -291,7 +301,8 @@ Return a JSON object with this EXACT structure:
       wpm: metrics.wpm,
       pauseCount: metrics.pauseCount,
       fillerWordCount: metrics.fillerWordCount,
-      interruptionsCount: 0,
+      interruptionsCount: metrics.interruptionsCount,
+      turnLatencyMs: metrics.turnLatencyMs,
     },
   };
 };

@@ -1,3 +1,4 @@
+import { ownVoiceSession, liveToken, synthesize, transcribe } from '../controllers/interviewVoice.js';
 import express from 'express';
 import { protect } from '../middleware/auth.middleware.js';
 import {
@@ -13,6 +14,7 @@ import {
   getUserContext,
   uploadResume,
   getInitialTurn,
+  startQuestions,
   getNextTurn,
 } from '../controllers/interview.controller.js';
 import multer from 'multer';
@@ -32,7 +34,11 @@ router.get('/sessions', listSessions);
 router.get('/user-context', getUserContext);
 router.get('/session/:id', getSession);
 router.get('/session/:id/initial-question', getInitialTurn);
+router.post('/session/:id/start-questions', startQuestions);
 router.post('/session/:id/next-turn', getNextTurn);
+router.post('/session/:id/live-token', ownVoiceSession, liveToken);
+router.post('/session/:id/tts', ownVoiceSession, synthesize);
+router.post('/session/:id/stt', ownVoiceSession, multer({storage:multer.memoryStorage(),limits:{fileSize:4*1024*1024,files:1}}).single('audio'), transcribe);
 router.post('/session/:id/token', getSessionToken);
 router.post('/session/:id/transcript', addTranscriptTurn);
 router.post('/session/:id/evaluation', submitEvaluation);

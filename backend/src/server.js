@@ -5,13 +5,13 @@ import { startAnalyticsCronJobs } from './analytics/cron/aggregateDaily.js';
 
 const PORT = process.env.PORT || 5000;
 
-// Connect to MongoDB
-connectDB();
+// Only accept requests once the database can serve them.
+await connectDB();
 
 // Initialize Cron Jobs
 initLeaderboardCron();
 startAnalyticsCronJobs();
 
-app.listen(PORT, '0.0.0.0', () => {
+app.listen(PORT, process.env.API_BIND_HOST || '0.0.0.0', () => {
   console.log(`🚀 Server running on port ${PORT}`);
 });

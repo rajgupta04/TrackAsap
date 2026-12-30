@@ -1,3 +1,5 @@
+import { getGroqModel } from '../config/groq.js';
+
 /**
  * resumeParser.js
  *
@@ -161,7 +163,7 @@ const structureResumeWithLLM = async (rawText) => {
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({
-          model: process.env.GROQ_LLM_MODEL || 'qwen/qwen3.8-27b',
+          model: getGroqModel(),
           messages: [{ role: 'user', content: prompt }],
           temperature: 0.2,
           max_tokens: 1500,

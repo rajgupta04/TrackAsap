@@ -77,6 +77,8 @@ const InterviewSessionSchema = new mongoose.Schema(
       type: String,
       default: '',
     },
+    introEndsAt: Date,
+    technicalQuestion: String,
     initialQuestion: {
       type: String,
       default: '',
@@ -100,7 +102,7 @@ const InterviewSessionSchema = new mongoose.Schema(
     },
     interviewerPersona: {
       type: String,
-      default: 'alex',
+      default: 'bunny',
     },
     startedAt: {
       type: Date,
@@ -138,6 +140,7 @@ const InterviewSessionSchema = new mongoose.Schema(
         wpm: { type: Number, default: 0 },
         pauseCount: { type: Number, default: 0 },
         fillerWordCount: { type: Number, default: 0 },
+        turnLatencyMs: { type: Number, default: 0 },
         interruptionsCount: { type: Number, default: 0 },
       },
     },

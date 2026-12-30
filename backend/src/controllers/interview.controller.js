@@ -1,9 +1,10 @@
 import { AccessToken } from 'livekit-server-sdk';
 import InterviewSession from '../models/InterviewSession.model.js';
-import Problem from '../models/Problem.model.js';
+import { getInterviewStats } from '../utils/interviewStats.js';
+import { INTRO_MS, inIntro, technicalQuestion } from '../utils/interviewPlan.js';
 import { generateInterviewEvaluation } from '../utils/interviewEvaluator.js';
 import { extractResumeText } from '../utils/resumeParser.js';
-import { getInitialQuestion, generateNextInterviewTurn } from '../utils/interviewConversationalAgent.js';
+import { stripVocalCues, getInitialQuestion, generateNextInterviewTurn } from '../utils/interviewConversationalAgent.js';
 
 // Helper to generate LiveKit token with fallback for local/mock development
 const generateLiveKitToken = async (roomName, user, metadata = {}) => {
@@ -58,7 +59,7 @@ export const createSession = async (req, res) => {
       resumeText = '',
       durationMinutes = 20,
       interviewerMode = 'single',
-      interviewerPersona = 'alex',
+      interviewerPersona = 'bunny',
     } = req.body;
 
     const roomSuffix = Math.random().toString(36).substring(2, 7);
@@ -119,7 +120,7 @@ export const getSession = async (req, res) => {
       return res.status(403).json({ message: 'Not authorized to view this interview session' });
     }
 
-    res.json({ success: true, session });
+    res.json({ success: true, session, serverTime: Date.now() });
   } catch (error) {
     console.error('Get interview session error:', error);
     res.status(500).json({ message: 'Failed to fetch interview session', error: error.message });
@@ -228,9 +229,9 @@ export const addTranscriptTurn = async (req, res) => {
 
     session.transcript.push({
       speaker,
-      text,
+      text: speaker === 'ai' ? stripVocalCues(text) : text,
       timestamp,
-      section,
+      section: inIntro(session) ? 'intro' : section,
     });
 
     await session.save();
@@ -302,7 +303,7 @@ export const evaluateSession = async (req, res) => {
       session.transcript = clientTranscript;
     }
 
-    const evaluation = await generateInterviewEvaluation(session, clientTranscript);
+    const evaluation = await generateInterviewEvaluation(session, clientTranscript, req.body.voiceMetrics);
 
     session.evaluation = evaluation;
     session.status = 'completed';
@@ -394,31 +395,7 @@ export const getUserContext = async (req, res) => {
   try {
     const userId = req.user._id;
 
-    // Fetch user problems stats if available
-    let totalSolved = 0;
-    let easySolved = 0;
-    let mediumSolved = 0;
-    let hardSolved = 0;
-    let topicCounts = {};
-
-    try {
-      const solvedProblems = await Problem.find({ user: userId, status: 'Solved' }).select(
-        'difficulty topic platform'
-      );
-
-      totalSolved = solvedProblems.length;
-      solvedProblems.forEach((p) => {
-        if (p.difficulty === 'Easy') easySolved++;
-        else if (p.difficulty === 'Medium') mediumSolved++;
-        else if (p.difficulty === 'Hard') hardSolved++;
-
-        if (p.topic) {
-          topicCounts[p.topic] = (topicCounts[p.topic] || 0) + 1;
-        }
-      });
-    } catch (err) {
-      // Non-fatal if Problem model is different
-    }
+    const dsaStats = await getInterviewStats(userId);
 
     // Previous interview scores
     const pastSessions = await InterviewSession.find({
@@ -439,13 +416,7 @@ export const getUserContext = async (req, res) => {
           codeforces: req.user.codeforcesHandle || '',
           codechef: req.user.codechefHandle || '',
         },
-        dsaStats: {
-          totalSolved,
-          easySolved,
-          mediumSolved,
-          hardSolved,
-          topics: topicCounts,
-        },
+        dsaStats,
         pastInterviews: pastSessions.map((s) => ({
           mode: s.mode,
           score: s.evaluation?.overallScore || 0,
@@ -504,30 +475,58 @@ export const getInitialTurn = async (req, res) => {
 
     const question = await getInitialQuestion(session, req.user);
 
-    // Persist opening question permanently on session
-    session.initialQuestion = question;
-
-    // If transcript is empty, register opening AI turn
-    if (session.transcript.length === 0) {
-      session.transcript.push({
-        speaker: 'ai',
-        text: question,
-        timestamp: Date.now(),
-        section: 'intro',
-      });
-      session.status = 'active';
-      session.startedAt = new Date();
-    }
-    await session.save();
-
+    const now = Date.now();
+    // A refresh or concurrent tab must not restart the introduction.
+    const started = await InterviewSession.findOneAndUpdate(
+      { _id: session._id, status: 'created', 'transcript.0': { $exists: false } },
+      {
+        $set: { initialQuestion: question, status: 'active', startedAt: new Date(now), introEndsAt: new Date(now + INTRO_MS) },
+        $push: { transcript: { speaker: 'ai', text: question, timestamp: now, section: 'intro' } },
+      },
+      { new: true }
+    ) || await InterviewSession.findById(session._id);
     res.json({
       success: true,
-      initialQuestion: question,
+      initialQuestion: started.initialQuestion,
+      introEndsAt: started.introEndsAt,
+      startedAt: started.startedAt,
+      serverTime: Date.now(),
       section: 'intro',
     });
   } catch (error) {
     console.error('Get initial question error:', error);
     res.status(500).json({ message: 'Failed to generate opening question', error: error.message });
+  }
+};
+
+// Both an idle countdown and a late answer can reach this boundary.
+async function beginQuestions(session) {
+  const text = "Thanks for chatting. Let's start the interview. " + technicalQuestion(session);
+  const updated = await InterviewSession.findOneAndUpdate(
+    { _id: session._id, status: 'active', introEndsAt: { $lte: new Date() }, technicalQuestion: null },
+    {
+      $set: { technicalQuestion: text },
+      $push: { transcript: { speaker: 'ai', text, timestamp: Date.now(), section: 'technical' } },
+    },
+    { new: true }
+  ) || await InterviewSession.findById(session._id);
+  return updated.transcript.find(turn => turn.section === 'technical' && turn.speaker === 'ai');
+}
+
+export const startQuestions = async (req, res) => {
+  try {
+    const session = await InterviewSession.findOne({ _id: req.params.id, user: req.user._id });
+    if (!session) return res.status(404).json({ message: 'Interview session not found' });
+    if (session.status !== 'active' || !session.introEndsAt) {
+      return res.status(409).json({ message: 'No active introduction' });
+    }
+    const remainingMs = session.introEndsAt.getTime() - Date.now();
+    if (remainingMs > 0) return res.json({ remainingMs });
+    const turn = await beginQuestions(session);
+    if (!turn) return res.status(409).json({ message: 'Interview has ended' });
+    res.json({ success: true, turn });
+  } catch {
+    res.status(500).json({ message: 'Could not start interview questions' });
   }
 };
 
@@ -565,17 +564,30 @@ export const getNextTurn = async (req, res) => {
         speaker: 'user',
         text: candidateAnswer,
         timestamp: Date.now(),
-        section: 'discussion',
+        section: inIntro(session) ? 'intro' : 'discussion',
       });
     }
 
+    if (inIntro(session) && Date.now() >= session.introEndsAt.getTime()) {
+      // The browser owns its transcript queue and waits for it to drain before switching.
+      if (req.body.clientManagedTurns) return res.json({ success: true, introComplete: true });
+      await session.save();
+      const turn = await beginQuestions(session);
+      return res.json({ success: true, aiResponse: turn.text, speechText: turn.text, section: turn.section });
+    }
+
     // Generate dynamic turn via Groq / Gemini
-    const { aiResponse, section } = await generateNextInterviewTurn(
+    const { aiResponse, speechText, section } = await generateNextInterviewTurn(
       session,
       session.transcript,
       candidateAnswer
     );
 
+    if (req.body.clientManagedTurns && inIntro(session) && Date.now() >= session.introEndsAt.getTime()) {
+      return res.json({ success: true, introComplete: true });
+    }
+    // The streaming client commits accepted turns in order and can cancel an in-flight reply.
+    if(req.body.clientManagedTurns)return res.json({success:true,aiResponse,speechText,section});
     // Record AI turn
     session.transcript.push({
       speaker: 'ai',
@@ -590,6 +602,7 @@ export const getNextTurn = async (req, res) => {
     res.json({
       success: true,
       aiResponse,
+      speechText,
       section,
       transcriptCount: session.transcript.length,
     });
@@ -598,5 +611,3 @@ export const getNextTurn = async (req, res) => {
     res.status(500).json({ message: 'Failed to generate dynamic follow-up', error: error.message });
   }
 };
-
-

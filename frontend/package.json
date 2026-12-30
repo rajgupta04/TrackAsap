@@ -22,6 +22,8 @@
     "@codemirror/lint": "^6.9.7",
     "@livekit/components-react": "^2.9.24",
     "@livekit/components-styles": "^1.2.0",
+    "@react-three/drei": "^9.122.0",
+    "@react-three/fiber": "^8.18.0",
     "@uiw/codemirror-theme-dracula": "^4.25.11",
     "@uiw/codemirror-theme-github": "^4.25.11",
     "@uiw/codemirror-theme-nord": "^4.25.11",
@@ -55,6 +57,7 @@
     "zustand": "^4.4.7"
   },
   "devDependencies": {
+    "meshoptimizer": "^1.1.1",
     "@testing-library/dom": "^10.4.1",
     "@testing-library/jest-dom": "^7.0.1",
     "@testing-library/react": "^16.3.3",
