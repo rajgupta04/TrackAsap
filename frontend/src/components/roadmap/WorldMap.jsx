@@ -7,11 +7,13 @@ const Trail = memo(function Trail({ stages, current, onSelect }) {
     <div className="world-zone" key={stage.world.id}>
       {index < stages.length - 1 && (
         <svg className="world-path" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-          <path d="M25 0 C25 77 75 23 75 100" vectorEffect="non-scaling-stroke" className="pipe-shell" />
+          <path d="M25 0 C25 77 75 23 75 100" vectorEffect="non-scaling-stroke" className="road-glow" />
+          <path d="M25 0 C25 77 75 23 75 100" vectorEffect="non-scaling-stroke" className="road-surface" />
+          <path d="M25 0 C25 77 75 23 75 100" vectorEffect="non-scaling-stroke" className="road-edge" />
           <path d="M25 0 C25 77 75 23 75 100" vectorEffect="non-scaling-stroke"
-            className={'pipe-core ' + (stage.cleared ? 'lit' : '')} />
+            className={'road-lane ' + (stage.cleared ? 'lit' : '')} />
           <path d="M25 0 C25 77 75 23 75 100" vectorEffect="non-scaling-stroke"
-            className={'pipe-flow ' + (stage.cleared ? 'lit' : '')} />
+            className={'road-flow ' + (stage.cleared ? 'lit' : '')} />
         </svg>
       )}
       <WorldNode stage={stage} previous={stages[index - 1]?.world} current={current === stage} onSelect={onSelect} />

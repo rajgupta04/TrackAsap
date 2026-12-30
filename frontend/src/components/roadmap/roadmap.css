@@ -148,27 +148,40 @@
 }
 .world-zone:nth-child(even) .world-path { transform: scaleX(-1); }
 .world-path path { fill: none; stroke-linecap: round; vector-effect: non-scaling-stroke; }
-.world-path .pipe-shell {
-  stroke: #06111f;
-  stroke-width: 13px;
-  filter: drop-shadow(0 0 5px #21e6cc66);
+.world-path .road-glow {
+  stroke: #8e63ff;
+  stroke-width: 31px;
+  opacity: .4;
+  filter: drop-shadow(0 0 12px #6b5cff) drop-shadow(0 0 22px #16d9ff55);
 }
-.world-path .pipe-core {
-  stroke: #39b9b6a6;
-  stroke-width: 7px;
+.world-path .road-surface {
+  stroke: #19243b;
+  stroke-width: 25px;
+  filter: drop-shadow(0 4px 6px #020817aa);
 }
-.world-path .pipe-core.lit { stroke: #57f5cb; filter: drop-shadow(0 0 5px #3fffd0); }
-.world-path .pipe-flow {
-  stroke: #d3ffff;
+.world-path .road-edge { stroke: #52ddff; stroke-width: 2px; opacity: .95; }
+.world-path .road-lane {
+  stroke: #ffffff82;
   stroke-width: 2px;
-  stroke-dasharray: 2 21;
+  stroke-dasharray: 1 8;
   opacity: .9;
-  filter: drop-shadow(0 0 3px #71fff1);
-  animation: pipe-data-flow 2.4s linear infinite;
 }
-.world-path .pipe-flow.lit { stroke: white; stroke-dasharray: 3 15; animation-duration: 1.35s; }
-@keyframes pipe-data-flow { to { stroke-dashoffset: -46; } }
-.world-node {
+.world-path .road-lane.lit { stroke: #fff2a8; filter: drop-shadow(0 0 3px #ffe46a); }
+.world-path .road-flow {
+  stroke: #67f7ff;
+  stroke-width: 4px;
+  stroke-dasharray: 2 25;
+  filter: drop-shadow(0 0 5px #38eaff);
+  animation: pipe-data-flow 2.1s linear infinite;
+}
+.world-path .road-flow.lit {
+  stroke: #ffcf6e;
+  stroke-width: 5px;
+  stroke-dasharray: 3 18;
+  filter: drop-shadow(0 0 7px #ffb52f);
+  animation-duration: 1.25s;
+}
+@keyframes pipe-data-flow { to { stroke-dashoffset: -54; } }.world-node {
   position: relative;
   display: flex;
   width: 100%;
