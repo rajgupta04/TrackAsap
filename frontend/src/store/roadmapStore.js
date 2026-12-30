@@ -15,8 +15,6 @@ export const useRoadmapStore = create()(
       coins: 0,
       awardedCoinProblems: [], // Array of problem IDs that already paid coins
       awardedCoinWorlds: [],   // Array of world IDs that already paid coins
-      justCompletedWorldId: null, // Tracked for path completion animation
-      activeWorldId: null, // Currently open world in modal
       worlds: WORLDS, // Dynamic worlds from Cosmos DB with fallback to static WORLDS
 
       fetchWorlds: async () => {
@@ -156,10 +154,11 @@ export const useRoadmapStore = create()(
         const { completedWorlds = [], unlockedWorlds = ['arrays'], totalXP = 0, coins = 0, awardedCoinWorlds = [] } = get();
         if (completedWorlds.includes(worldId)) return;
 
-        const worldIndex = WORLDS.findIndex((w) => w.id === worldId);
+        const worlds = get().worlds;
+        const worldIndex = worlds.findIndex((w) => w.id === worldId);
         if (worldIndex === -1) return;
 
-        const world = WORLDS[worldIndex];
+        const world = worlds[worldIndex];
         const bossXP = world.bossLevel.xp;
         const clearBonus = 200; // World completion bonus
         const totalEarnedXP = bossXP + clearBonus;
@@ -169,7 +168,7 @@ export const useRoadmapStore = create()(
         const newUnlockedAudioTracks = [...(get().unlockedAudioTracks || [])];
 
         // Unlock the next world if it exists
-        const nextWorld = WORLDS[worldIndex + 1];
+        const nextWorld = worlds[worldIndex + 1];
         if (nextWorld) {
           if (!newUnlockedWorlds.includes(nextWorld.id)) {
             newUnlockedWorlds.push(nextWorld.id);
@@ -194,18 +193,10 @@ export const useRoadmapStore = create()(
           unlockedAudioTracks: newUnlockedAudioTracks,
           totalXP: totalXP + totalEarnedXP,
           coins: newCoins,
-          awardedCoinWorlds: newAwardedCoinWorlds,
-          justCompletedWorldId: worldId
+          awardedCoinWorlds: newAwardedCoinWorlds
         });
         get().syncToServer();
-      },
-
-      setActiveWorldId: (worldId) => {
-        set({ activeWorldId: worldId });
-      },
-
-      clearJustCompletedWorld: () => {
-        set({ justCompletedWorldId: null });
+        return { bossXP, clearBonus, coins: newCoins - coins };
       },
 
       isAudioMuted: false,
@@ -260,10 +251,8 @@ export const useRoadmapStore = create()(
         set({
           completedProblems: [],
           completedWorlds: [],
-          unlockedWorlds: ['arrays'],
+          unlockedWorlds: [get().worlds[0].id],
           // Coins, totalXP, awarded logs, and unlockedAudioTracks are explicitly preserved (not reset)
-          justCompletedWorldId: null,
-          activeWorldId: null,
           selectedAudioTrack: null,
           questionMode: 'blind75'
         });

@@ -1,13 +1,15 @@
+import { problemLinks } from './journey';
 import { motion } from 'framer-motion';
 import { ShieldAlert, Trophy, ExternalLink, Check, Lock, FileText, Code, Zap } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { useRoadmapStore } from '../../store/roadmapStore';
 
-const BossLevel = ({ 
-  bossLevel, 
-  isUnlocked, 
-  isCompleted, 
-  completedProblems = [], 
+const BossLevel = ({
+  bossLevel,
+  reduced,
+  isUnlocked,
+  isCompleted,
+  completedProblems = [],
   onSolveProblem,
   onCompleteBoss,
   onOpenNotes,
@@ -15,69 +17,35 @@ const BossLevel = ({
 }) => {
   const bossProblems = bossLevel.problems;
   const { problemNotes = {}, problemCode = {} } = useRoadmapStore();
-  
+
   // Check how many boss problems are completed
   const solvedCount = bossProblems.filter((p) => completedProblems.includes(p.id)).length;
   const isFullySolved = solvedCount === bossProblems.length;
 
-  const getLeetCodeUrl = (prob) => {
-    if (prob?.leetcodeUrl && prob.leetcodeUrl.startsWith('http')) return prob.leetcodeUrl;
-    if (prob?.url && prob.url.startsWith('http')) return prob.url;
-    let slug = '';
-    if (prob?.judgeSlug) {
-      slug = prob.judgeSlug;
-    } else if (prob?.url && prob.url.startsWith('/solve/')) {
-      slug = prob.url.replace('/solve/', '').replace(/\/$/, '');
-    } else if (prob?.title) {
-      slug = prob.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
-    }
-    return slug ? `https://leetcode.com/problems/${slug}/` : 'https://leetcode.com/problemset/all/';
-  };
-
   const handleClaimVictory = () => {
-    // Blast massive double confetti on victory!
-    const duration = 2.5 * 1000;
-    const end = Date.now() + duration;
-
-    (function frame() {
-      confetti({
-        particleCount: 5,
-        angle: 60,
-        spread: 55,
-        origin: { x: 0 },
-        colors: ['#a855f7', '#FF10F0', '#fbbf24']
-      });
-      confetti({
-        particleCount: 5,
-        angle: 120,
-        spread: 55,
-        origin: { x: 1 },
-        colors: ['#a855f7', '#FF10F0', '#fbbf24']
-      });
-
-      if (Date.now() < end) {
-        requestAnimationFrame(frame);
+    if (!reduced) {
+      for (const x of [0, 1]) {
+        confetti({ particleCount: 65, angle: x ? 120 : 60, spread: 55, origin: { x }, zIndex: 100 });
       }
-    }());
-
+    }
     onCompleteBoss();
   };
 
   return (
-    <div className="relative w-full max-w-xl mx-auto mt-12 select-none">
+    <div className="relative w-full mx-auto mt-5 select-none">
       {/* ── Boss Banner Glowing Background ── */}
-      <div 
+      <div
         className={`absolute -inset-1 rounded-2xl filter blur-xl opacity-40 transition-all duration-1000 ${
-          isCompleted 
-            ? 'bg-yellow-500/50' 
-            : isUnlocked 
-              ? 'bg-red-600/50 animate-pulse' 
+          isCompleted
+            ? 'bg-yellow-500/50'
+            : isUnlocked
+              ? 'bg-red-600/50 animate-pulse'
               : 'bg-slate-800/20'
-        }`} 
+        }`}
       />
 
-      <div 
-        className={`relative rounded-2xl border p-6 flex flex-col md:flex-row items-center gap-6 backdrop-blur-xl transition-all duration-500 ${
+      <div
+        className={`relative rounded-2xl border p-3 sm:p-5 flex flex-col md:flex-row items-center gap-6 backdrop-blur-xl transition-all duration-500 ${
           isCompleted
             ? 'bg-yellow-500/5 border-yellow-500/20'
             : isUnlocked
@@ -87,7 +55,7 @@ const BossLevel = ({
       >
         {/* Left column: Boss Icon & Progress */}
         <div className="flex flex-col items-center text-center shrink-0">
-          <div 
+          <div
             className={`w-16 h-16 rounded-2xl flex items-center justify-center border-2 mb-3 shadow-lg ${
               isCompleted
                 ? 'bg-yellow-500/10 border-yellow-400 text-yellow-400'
@@ -115,7 +83,7 @@ const BossLevel = ({
           </div>
 
           <p className="text-xs text-dark-400 leading-relaxed mb-4">
-            {isCompleted 
+            {isCompleted
               ? 'Victory! You successfully defeated the boss and conquered this world!'
               : bossLevel.description
             }
@@ -137,23 +105,23 @@ const BossLevel = ({
                 const hasNotes = !!problemNotes[prob.id];
                 const hasCode = !!problemCode[prob.id]?.code;
                 return (
-                  <div 
+                  <div
                     key={prob.id}
-                    className={`flex items-center justify-between p-3 rounded-xl border text-xs font-mono transition-all duration-300 ${
-                      isProbSolved 
-                        ? 'bg-yellow-500/5 border-yellow-500/20 text-yellow-300' 
+                    className={`flex flex-wrap gap-2 items-center justify-between p-3 rounded-xl border text-xs font-mono transition-all duration-300 ${
+                      isProbSolved
+                        ? 'bg-yellow-500/5 border-yellow-500/20 text-yellow-300'
                         : 'bg-black/30 border-white/5 text-gray-300'
                     }`}
                   >
-                    <div className="flex items-center gap-2.5 truncate">
+                    <div className="flex items-center gap-2.5">
                       <span className="w-1.5 h-1.5 rounded-full bg-red-500 shadow-[0_0_6px_rgba(239,68,68,0.8)]" />
-                      <span className="font-bold truncate">{prob.title}</span>
+                      <span className="font-bold break-words">{prob.title}</span>
                     </div>
 
                     <div className="flex items-center gap-2 shrink-0">
-                      {Boolean(prob.judgeSlug || (prob.url && prob.url.startsWith('/solve/'))) && (
+                      {problemLinks(prob).judge && (
                         <a
-                          href={prob.judgeSlug ? `/solve/${prob.judgeSlug}` : prob.url}
+                          href={problemLinks(prob).judge} target="_blank" rel="noopener noreferrer"
                           className="px-2.5 py-1 bg-neon-green/10 hover:bg-neon-green hover:text-dark-950 text-neon-green text-[11px] font-bold rounded-lg border border-neon-green/30 flex items-center gap-1 transition-all shadow-sm"
                           title="Solve in TrackAsap Judge"
                         >
@@ -164,7 +132,7 @@ const BossLevel = ({
 
                       {/* Solve on LeetCode button (Always available) */}
                       <button
-                        onClick={() => window.open(getLeetCodeUrl(prob), '_blank')}
+                        onClick={() => window.open(problemLinks(prob).leetcode, '_blank', 'noopener,noreferrer')}
                         className="p-1.5 bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 rounded-lg border border-amber-500/30 transition-colors cursor-pointer"
                         title="Solve on LeetCode"
                       >
@@ -177,7 +145,7 @@ const BossLevel = ({
                           onOpenNotes(prob);
                         }}
                         className={`p-1.5 rounded-lg border transition-colors ${
-                          hasNotes 
+                          hasNotes
                             ? 'bg-purple-500/10 text-purple-400 border-purple-500/30'
                             : 'bg-white/5 text-dark-400 hover:text-white border-white/5'
                         }`}
@@ -192,7 +160,7 @@ const BossLevel = ({
                           onOpenCode(prob);
                         }}
                         className={`p-1.5 rounded-lg border transition-colors ${
-                          hasCode 
+                          hasCode
                             ? 'bg-blue-500/10 text-blue-400 border-blue-500/30'
                             : 'bg-white/5 text-dark-400 hover:text-white border-white/5'
                         }`}
@@ -203,10 +171,7 @@ const BossLevel = ({
 
                       {!isProbSolved && !isCompleted && (
                         <button
-                          onClick={() => {
-                            confetti({ particleCount: 20, origin: { y: 0.8 } });
-                            onSolveProblem(prob.id, 50); // Hard problems in boss level give 50 XP
-                          }}
+                          onClick={() => onSolveProblem(prob.id, 50)}
                           className="px-2.5 py-1 bg-red-500 hover:bg-red-600 text-white font-bold rounded-lg transition-colors"
                         >
                           Mark Solved
