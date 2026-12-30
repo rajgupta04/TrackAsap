@@ -1,332 +1,46 @@
-import { useEffect, useState } from 'react';
-import { useRoadmapStore } from '../../store/roadmapStore';
-import { WORLDS } from '../../data/roadmapData';
+import { memo } from 'react';
 
-const AnimatedBackground = ({ activeWorldId }) => {
-  const [lightningActive, setLightningActive] = useState(false);
-  const [leafParticles] = useState(() => {
-    return Array.from({ length: 22 }).map((_, i) => {
-      const left = Math.random() * 100;
-      const delay = Math.random() * 15;
-      const duration = 10 + Math.random() * 10;
-      const size = 6 + Math.random() * 22; // 6px to 28px (some big ones!)
-      const opacity = 0.1 + Math.random() * 0.25;
-      const driftSweep = -80 + Math.random() * 180; // -80px to 100px sweep
-      const rotateDeg = Math.random() > 0.5 ? 360 + Math.random() * 360 : -(360 + Math.random() * 360);
-      const blur = size > 20 ? '1px' : '0px';
+// Fixed coordinates keep the sky still as the active world changes.
+const stars = Array.from({ length: 160 }, (_, i) => ({
+  x: (i * 347.1) % 1200,
+  y: (i * i * 21.8 + 23) % 800,
+  size: 0.6 + (i % 5) * 0.24,
+}));
 
-      return {
-        id: i,
-        style: {
-          left: `${left}%`,
-          animationDelay: `${delay}s`,
-          animationDuration: `${duration}s`,
-          width: `${size}px`,
-          height: `${size}px`,
-          filter: blur !== '0px' ? `blur(${blur})` : 'none',
-          '--leaf-op': opacity,
-          '--leaf-drift': `${driftSweep}px`,
-          '--leaf-rot': `${rotateDeg}deg`
-        }
-      };
-    });
-  });
-  const isAudioMuted = useRoadmapStore((state) => state.isAudioMuted);
+function forest() {
+  let path = '';
+  for (let x = 0; x <= 1200; x += 9) {
+    const y = 286 - 150 * Math.pow((x - 600) / 600, 2) + 12 * Math.sin(x / 47);
+    const h = 16 + Math.floor(35 * Math.abs(Math.sin(x * .11) * Math.cos(x * .82)));
+    path += `M${x} ${Math.round(y) - h}l5 ${h * .45}h-2l5 ${h * .55}V320h-16V${Math.round(y)}l5 -${h * .55}h-2Z`;
+  }
+  return path;
+}
 
-  const world = WORLDS.find((w) => w.id === activeWorldId) || WORLDS[0];
-  const themeColor = world?.theme?.nodeColor || '#3b82f6';
-
-  // Lightning effect for Heap Castle
-  useEffect(() => {
-    if (activeWorldId !== 'heaps') {
-      setLightningActive(false);
-      return;
-    }
-
-    const triggerLightning = () => {
-      setLightningActive(true);
-      const flashDuration = Math.random() * 200 + 100; // 100-300ms
-      setTimeout(() => {
-        setLightningActive(false);
-      }, flashDuration);
-    };
-
-    // Random interval between lightning flashes (4s - 12s)
-    const intervalId = setInterval(() => {
-      if (Math.random() > 0.4) {
-        triggerLightning();
-        // Double flash chance!
-        if (Math.random() > 0.6) {
-          setTimeout(triggerLightning, 300);
-        }
-      }
-    }, 4000);
-
-    return () => clearInterval(intervalId);
-  }, [activeWorldId]);
-
+const ridge = forest();
+const Landscape = memo(function Landscape() {
   return (
-    <div className="absolute inset-0 w-full h-full overflow-hidden pointer-events-none z-0">
-      {/* ── Music Playing Bars (Equalizers) ── */}
-      <div 
-        className="fixed bottom-6 left-20 flex items-end gap-0.5 h-16 transition-all duration-1000 z-10 select-none opacity-20 hidden md:flex"
-        style={{ opacity: isAudioMuted ? 0.02 : 0.22 }}
-      >
-        {Array.from({ length: 12 }).map((_, i) => {
-          const animIndex = (i % 5) + 1;
-          const delay = (i * 0.15).toFixed(2);
-          const duration = (0.8 + (i % 3) * 0.35).toFixed(2);
-          return (
-            <div 
-              key={`eq-l-${i}`}
-              className="w-1 rounded-full"
-              style={{
-                backgroundColor: themeColor,
-                boxShadow: `0 0 8px ${themeColor}`,
-                animation: isAudioMuted ? 'none' : `eqBar${animIndex} ${duration}s ease-in-out infinite alternate`,
-                animationDelay: `${delay}s`,
-                height: isAudioMuted ? '4px' : '100%',
-                transition: 'height 0.8s ease-in-out'
-              }}
-            />
-          );
-        })}
-      </div>
+    <>
+      <svg className="sky-stars" viewBox="0 0 1200 800" preserveAspectRatio="xMidYMin slice" fill="#b7eeff">
+        {stars.map(({ x, y, size }, i) => i % 12 ?
+          <circle key={i} cx={x} cy={y} r={size} opacity={size / 2} /> :
+          <path key={i} transform={'translate(' + x + ' ' + y + ')'} d="M0 -6L1 -1 5 0 1 1 0 6 -1 1 -5 0 -1 -1Z" />)}
+      </svg>
+      <svg className="sky-ridge" viewBox="0 0 1200 320" preserveAspectRatio="none">
+        <path fill="#081931" opacity=".42" d="M0 10L53 80 93 56 215 160 275 97 390 187 440 158 600 260 760 163 852 212 1038 36 1090 91 1200 0V320H0Z" />
+        <path fill="#091431" opacity=".58" d="M0 82L35 102 70 88 196 205 260 166 480 275 707 278 956 152 994 175 1107 79 1120 92 1200 54V320H0Z" />
+        <path d={ridge} fill="#060f24" opacity=".82" />
+        <path d={ridge} transform="translate(1200 62) scale(-1 .88)" fill="#040a1a" />
+      </svg>
+    </>
+  );
+});
 
-      <div 
-        className="fixed bottom-6 right-6 flex items-end gap-0.5 h-16 transition-all duration-1000 z-10 select-none opacity-20 hidden md:flex"
-        style={{ opacity: isAudioMuted ? 0.02 : 0.22 }}
-      >
-        {Array.from({ length: 12 }).map((_, i) => {
-          const animIndex = ((i + 2) % 5) + 1;
-          const delay = (i * 0.12).toFixed(2);
-          const duration = (0.7 + (i % 4) * 0.25).toFixed(2);
-          return (
-            <div 
-              key={`eq-r-${i}`}
-              className="w-1 rounded-full"
-              style={{
-                backgroundColor: themeColor,
-                boxShadow: `0 0 8px ${themeColor}`,
-                animation: isAudioMuted ? 'none' : `eqBar${animIndex} ${duration}s ease-in-out infinite alternate`,
-                animationDelay: `${delay}s`,
-                height: isAudioMuted ? '4px' : '100%',
-                transition: 'height 0.8s ease-in-out'
-              }}
-            />
-          );
-        })}
-      </div>
-
-      {/* ── Lightning Overlay for Heap Castle ── */}
-      <div 
-        className={`absolute inset-0 bg-white transition-opacity duration-75 z-10 ${
-          lightningActive ? 'opacity-[0.22]' : 'opacity-0'
-        }`}
-      />
-
-      {/* ── Parallax Fog Sheets & Falling Leaves for Sliding Window Forest ── */}
-      {activeWorldId === 'sliding-window' && (
-        <div className="absolute inset-0 opacity-[0.25]">
-          <div className="fog-layer fog-layer-1" />
-          <div className="fog-layer fog-layer-2" />
-          
-          {/* Drifting Leaves */}
-          <div className="absolute inset-0 overflow-hidden">
-            {leafParticles.map((leaf) => (
-              <div 
-                key={`leaf-${leaf.id}`}
-                className="leaf-particle"
-                style={leaf.style}
-              />
-            ))}
-          </div>
-        </div>
-      )}
-
-      {/* ── Aurora Borealis & Frost for Binary Search Mountain ── */}
-      {activeWorldId === 'binary-search' && (
-        <div className="absolute inset-0 opacity-[0.4]">
-          <div className="aurora-glow" style={{ background: 'linear-gradient(120deg, rgba(56,189,248,0) 20%, rgba(56,189,248,0.15) 40%, rgba(14,165,233,0.15) 60%, rgba(56,189,248,0) 80%)' }} />
-          <div className="frost-overlay" />
-        </div>
-      )}
-
-      {/* ── Lava Flow for Linked List River ── */}
-      {activeWorldId === 'linked-lists' && (
-        <div className="absolute inset-0 opacity-[0.25]">
-          <div className="lava-flow" />
-        </div>
-      )}
-
-      {/* ── Nebula Space Loop for Graph Island ── */}
-      {activeWorldId === 'graphs' && (
-        <div className="absolute inset-0 opacity-[0.4]">
-          <div className="nebula-cloud nebula-magenta" />
-          <div className="nebula-cloud nebula-cyan" />
-        </div>
-      )}
-
-      {/* ── Prismatic Shimmer for Advanced Citadel ── */}
-      {activeWorldId === 'advanced' && (
-        <div className="absolute inset-0 prismatic-overlay opacity-[0.15]" />
-      )}
-
-      {/* ── Dynamic Ambient Keyframe Animations ── */}
-      <style>{`
-        /* Fog Layers Parallax */
-        .fog-layer {
-          position: absolute;
-          width: 200%;
-          height: 100%;
-          background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1000' height='600' viewBox='0 0 1000 600'%3E%3Cfilter id='a'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.005' numOctaves='4' stitchTiles='stitch'/%3E%3CfeColorMatrix values='1 0 0 0 0.08 0 1 0 0 0.31 0 0 1 0 0.29 0 0 0 1 0'/%3E%3C/filter%3E%3Crect width='1000' height='600' filter='url(%23a)' opacity='0.3'/%3E%3C/svg%3E") repeat;
-          top: 0;
-          left: 0;
-          mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 1) 50%, rgba(0, 0, 0, 0) 100%);
-          -webkit-mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 1) 50%, rgba(0, 0, 0, 0) 100%);
-        }
-        .fog-layer-1 {
-          animation: fogMove 80s linear infinite;
-        }
-        .fog-layer-2 {
-          animation: fogMove 50s linear reverse infinite;
-          opacity: 0.7;
-        }
-        @keyframes fogMove {
-          0% { transform: translateX(0); }
-          100% { transform: translateX(-50%); }
-        }
-
-        /* Aurora Borealis Glow */
-        .aurora-glow {
-          position: absolute;
-          inset: 0;
-          background: linear-gradient(120deg, rgba(16,185,129,0) 20%, rgba(16,185,129,0.15) 40%, rgba(59,130,246,0.15) 60%, rgba(59,130,246,0) 80%);
-          filter: blur(80px);
-          animation: auroraWave 12s ease-in-out infinite alternate;
-        }
-        @keyframes auroraWave {
-          0% { transform: scale(1) translateY(-5%); opacity: 0.5; }
-          100% { transform: scale(1.15) translateY(5%); opacity: 1; }
-        }
-
-        /* Space Nebula Clouds */
-        .nebula-cloud {
-          position: absolute;
-          width: 500px;
-          height: 500px;
-          border-radius: 50%;
-          filter: blur(120px);
-          mix-blend-mode: screen;
-          opacity: 0.5;
-        }
-        .nebula-magenta {
-          background: radial-gradient(circle, rgba(219,39,119,0.3) 0%, transparent 70%);
-          top: 10%;
-          left: 20%;
-          animation: floatNebula 25s ease-in-out infinite alternate;
-        }
-        .nebula-cyan {
-          background: radial-gradient(circle, rgba(6,182,212,0.3) 0%, transparent 70%);
-          bottom: 20%;
-          right: 20%;
-          animation: floatNebula 30s ease-in-out infinite alternate-reverse;
-        }
-        @keyframes floatNebula {
-          0% { transform: translate(0, 0) scale(1); }
-          100% { transform: translate(80px, 40px) scale(1.2); }
-        }
-
-        /* Prismatic Shimmer Overlay */
-        .prismatic-overlay {
-          inset: 0;
-          background: linear-gradient(45deg, #ec4899, #8b5cf6, #3b82f6, #10b981);
-          background-size: 400% 400%;
-          animation: gradientShift 15s ease infinite;
-        }
-        @keyframes gradientShift {
-          0% { background-position: 0% 50%; }
-          50% { background-position: 100% 50%; }
-          100% { background-position: 0% 50%; }
-        }
-
-        /* Chilling Frost/Glacier Overlay */
-        .frost-overlay {
-          position: absolute;
-          inset: 0;
-          background: radial-gradient(circle at 50% 30%, rgba(186, 230, 253, 0.18) 0%, transparent 60%);
-          animation: frostPulse 8s ease-in-out infinite alternate;
-        }
-        @keyframes frostPulse {
-          0% { opacity: 0.4; transform: scale(1); }
-          100% { opacity: 1; transform: scale(1.08); }
-        }
-
-        /* Molten Lava Flow Animation */
-        .lava-flow {
-          position: absolute;
-          inset: 0;
-          background: linear-gradient(0deg, rgba(239, 68, 68, 0.2) 0%, rgba(249, 115, 22, 0.12) 50%, rgba(220, 38, 38, 0.2) 100%);
-          background-size: 100% 200%;
-          animation: lavaFlowAnimation 8s ease-in-out infinite alternate;
-          filter: blur(35px);
-        }
-        @keyframes lavaFlowAnimation {
-          0% { background-position: 50% 0%; }
-          100% { background-position: 50% 100%; }
-        }
-
-        /* Music Equalizer Bouncing Keyframes */
-        @keyframes eqBar1 {
-          0% { height: 10%; }
-          100% { height: 75%; }
-        }
-        @keyframes eqBar2 {
-          0% { height: 25%; }
-          100% { height: 60%; }
-        }
-        @keyframes eqBar3 {
-          0% { height: 15%; }
-          100% { height: 95%; }
-        }
-        @keyframes eqBar4 {
-          0% { height: 35%; }
-          100% { height: 80%; }
-        }
-        @keyframes eqBar5 {
-          0% { height: 8%; }
-          100% { height: 50%; }
-        }
-
-        /* Falling Leaf Particles for Sliding Window Forest */
-        .leaf-particle {
-          position: absolute;
-          top: -30px;
-          background: #4ade80;
-          border-radius: 0 100%;
-          transform-origin: center;
-          animation: leafDrift 14s linear infinite;
-          box-shadow: 0 0 5px rgba(74, 222, 128, 0.4);
-        }
-        @keyframes leafDrift {
-          0% {
-            transform: translateY(-20px) rotate(0deg) translateX(0);
-            opacity: 0;
-          }
-          10% {
-            opacity: var(--leaf-op, 0.25);
-          }
-          90% {
-            opacity: var(--leaf-op, 0.25);
-          }
-          100% {
-            transform: translateY(105vh) rotate(var(--leaf-rot, 360deg)) translateX(var(--leaf-drift, 80px));
-            opacity: 0;
-          }
-        }
-      `}</style>
+export default memo(function AnimatedBackground({ world }) {
+  return (
+    <div className="world-sky" aria-hidden="true">
+      <div className="sky-tint" style={{ backgroundColor: world.theme?.nodeColor || '#10b981' }} />
+      <Landscape />
     </div>
   );
-};
-
-export default AnimatedBackground;
+});

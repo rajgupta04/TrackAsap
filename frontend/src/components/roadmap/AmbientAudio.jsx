@@ -19,25 +19,16 @@ const WORLD_AUDIO = {
 const FADE_DURATION = 1500; // ms cross‑fade
 
 const AmbientAudio = ({ activeWorldId, isMuted }) => {
-  const currentHowlRef = useRef(null);
-  const currentWorldIdRef = useRef(null);
-  const howlCacheRef = useRef({}); // lazy cache — only load what's needed
+  const playingTrack = useRef(null);
+  const fading = useRef(null);
   const [hasStarted, setHasStarted] = useState(false);
 
-  const getOrCreateHowl = (worldId) => {
-    if (howlCacheRef.current[worldId]) return howlCacheRef.current[worldId];
-    const cfg = WORLD_AUDIO[worldId];
-    if (!cfg) return null;
-    const h = new Howl({
-      src: [cfg.src],
-      loop: true,
-      volume: 0,
-      html5: false,
-      preload: true,
-    });
-    howlCacheRef.current[worldId] = h;
-    return h;
-  };
+  // Let a quick fling settle before downloading and decoding a new track.
+  const [settledTrack, setSettledTrack] = useState(activeWorldId);
+  useEffect(() => {
+    const timer = setTimeout(() => setSettledTrack(activeWorldId), 220);
+    return () => clearTimeout(timer);
+  }, [activeWorldId]);
 
   // Listen for first user interaction (click/touch) to unlock audio playback
   useEffect(() => {
@@ -53,63 +44,55 @@ const AmbientAudio = ({ activeWorldId, isMuted }) => {
     };
   }, [hasStarted]);
 
-  // Cross‑fade to a new world track when activeWorldId changes
+  // Bound decoded audio to the current track and its fading predecessor.
   useEffect(() => {
-    if (!hasStarted) return; // wait for user interaction
-    if (!activeWorldId || activeWorldId === currentWorldIdRef.current) return;
-    const newCfg = WORLD_AUDIO[activeWorldId];
-    if (!newCfg) return;
-    const newHowl = getOrCreateHowl(activeWorldId);
-    if (!newHowl) return;
-    const targetVol = isMuted ? 0 : newCfg.volume;
-
-    // Fade out previous track
-    if (currentHowlRef.current && currentHowlRef.current !== newHowl) {
-      const old = currentHowlRef.current;
-      old.fade(old.volume(), 0, FADE_DURATION);
-      setTimeout(() => {
-        if (old !== currentHowlRef.current) old.pause();
-      }, FADE_DURATION + 100);
+    if (!hasStarted) return;
+    const cfg = WORLD_AUDIO[settledTrack];
+    if (isMuted || !cfg) {
+      fading.current?.unload();
+      fading.current = null;
+      playingTrack.current?.sound.pause();
+      return;
     }
 
-    // Update refs immediately so async callbacks check correctly
-    currentHowlRef.current = newHowl;
-    currentWorldIdRef.current = activeWorldId;
-
-    const startPlay = () => {
-      if (!newHowl.playing()) newHowl.play();
-      newHowl.fade(newHowl.volume(), targetVol, FADE_DURATION);
+    let timer;
+    if (playingTrack.current?.id !== settledTrack) {
+      fading.current?.unload();
+      const old = playingTrack.current?.sound;
+      if (old?.playing()) {
+        fading.current = old;
+        old.fade(old.volume(), 0, FADE_DURATION);
+        timer = setTimeout(() => {
+          old.unload();
+          fading.current = null;
+        }, FADE_DURATION + 100);
+      } else {
+        fading.current = null;
+        old?.unload();
+      }
+      playingTrack.current = {
+        id: settledTrack,
+        sound: new Howl({ src: [cfg.src], loop: true, volume: 0 }),
+      };
+    }
+    const { sound } = playingTrack.current;
+    const start = () => {
+      if (!sound.playing()) sound.play();
+      sound.fade(sound.volume(), cfg.volume, FADE_DURATION);
     };
-
-    if (newHowl.state() === 'loaded') {
-      startPlay();
-    } else {
-      newHowl.once('load', () => {
-        // Confirm this track is still the current active track before playing
-        if (currentWorldIdRef.current === activeWorldId) {
-          startPlay();
-        }
-      });
-    }
-  }, [activeWorldId, hasStarted, isMuted]);
-
-  // Mute/unmute handling without stopping playback
-  useEffect(() => {
-    if (!currentHowlRef.current) return;
-    const cfg = WORLD_AUDIO[currentWorldIdRef.current];
-    if (!cfg) return;
-    const targetVol = isMuted ? 0 : cfg.volume;
-    currentHowlRef.current.fade(currentHowlRef.current.volume(), targetVol, 600);
-  }, [isMuted]);
-
-  // Cleanup all Howls on component unmount
-  useEffect(() => {
+    if (sound.state() === 'loaded') start();
+    else sound.once('load', start);
     return () => {
-      Object.values(howlCacheRef.current).forEach((h) => {
-        h.stop();
-        h.unload();
-      });
+      clearTimeout(timer);
+      sound.off('load', start);
     };
+  }, [settledTrack, hasStarted, isMuted]);
+
+  useEffect(() => () => {
+    playingTrack.current?.sound.unload();
+    fading.current?.unload();
+    playingTrack.current = null;
+    fading.current = null;
   }, []);
 
   return null; // Purely functional component
