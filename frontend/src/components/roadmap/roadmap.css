@@ -147,14 +147,27 @@
   pointer-events: none;
 }
 .world-zone:nth-child(even) .world-path { transform: scaleX(-1); }
-.world-path path {
-  fill: none;
-  stroke: #c0dded85;
-  stroke-width: 4px;
-  stroke-linecap: round;
-  stroke-dasharray: 2 13;
+.world-path path { fill: none; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.world-path .pipe-shell {
+  stroke: #06111f;
+  stroke-width: 13px;
+  filter: drop-shadow(0 0 5px #21e6cc66);
 }
-.world-path .lit { stroke: var(--mint); }
+.world-path .pipe-core {
+  stroke: #39b9b6a6;
+  stroke-width: 7px;
+}
+.world-path .pipe-core.lit { stroke: #57f5cb; filter: drop-shadow(0 0 5px #3fffd0); }
+.world-path .pipe-flow {
+  stroke: #d3ffff;
+  stroke-width: 2px;
+  stroke-dasharray: 2 21;
+  opacity: .9;
+  filter: drop-shadow(0 0 3px #71fff1);
+  animation: pipe-data-flow 2.4s linear infinite;
+}
+.world-path .pipe-flow.lit { stroke: white; stroke-dasharray: 3 15; animation-duration: 1.35s; }
+@keyframes pipe-data-flow { to { stroke-dashoffset: -46; } }
 .world-node {
   position: relative;
   display: flex;
